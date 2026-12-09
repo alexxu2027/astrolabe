@@ -1,0 +1,20 @@
+{
+  "n": 2000,
+  "within_1km": 0.0015,
+  "within_25km": 0.033,
+  "within_200km": 0.1815,
+  "within_750km": 0.4195,
+  "within_2500km": 0.6905,
+  "median_km": 1056.1250399484575,
+  "mean_km": 3205.510702069904,
+  "geoscore": 2345.188070802167,
+  "geoscore_country_avg": 2360.87628893608,
+  "prior": "geoclip",
+  "sample": "eval/osv5m_sample_2000.csv",
+  "load_seconds": 26.8,
+  "seconds_per_image": 1.71,
+  "device": "cpu",
+  "machine": "ARM64",
+  "python": "3.13.13",
+  "torch": "2.15.0+cpu"
+}

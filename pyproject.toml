@@ -1,0 +1,45 @@
+[project]
+name = "astrolabe"
+version = "0.0.1"
+description = "Explainable street-level image geolocation: an image prior plus checked clues, fused on a hexagon map."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "numpy",
+    "pandas",
+    "pillow",
+    "tqdm",
+    "huggingface_hub",
+    "torch",
+    "geoclip",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/astrolabe"]
+
+[tool.uv]
+# torchvision has no win_arm64 wheel. GeoCLIP only uses it in its training
+# dataloader (never imported at inference), so it is dropped on Windows ARM.
+# x64 machines still get it.
+override-dependencies = [
+    "torchvision ; sys_platform != 'win32' or platform_machine != 'ARM64'",
+]
+
+# PyTorch's CPU index has native win_arm64 wheels for Python 3.11-3.13.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

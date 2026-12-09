@@ -1,0 +1,53 @@
+# Astrolabe
+
+Astrolabe guesses where a street-level photo was taken, and it shows its reasoning.
+
+Most geolocation systems give you a pin and nothing else. Astrolabe builds its answer in steps you can inspect:
+
+1. **An image model** draws a first probability map of where the photo could be.
+2. **Clue readers** look for concrete evidence: the language on signs, which side of the road cars drive on, road-line colours, pole and bollard styles, plates.
+3. **A fusion step** combines the map and the clues on a hexagon grid. Each clue's push toward or away from a place is an exact number, so the explanation always matches the map.
+4. **Refinement** (later) matches the photo against street-level imagery for one city to narrow it down to a street.
+
+## Status
+
+Phase 0 is done: the evaluation harness and a GeoCLIP baseline. See [HANDOFF.md](HANDOFF.md) for where things stand, and the phase plan below.
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Environment, OSV-5M sample, metrics, GeoCLIP baseline | done: GeoScore 2,345, 42% within 750 km |
+| 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | |
+| 2 | Hexagon map and a static heatmap page | |
+| 3 | Text clues (OCR, script, language) and fusion with per-clue explanations | |
+| 4 | Checked VLM clues and plates | |
+| 5 | Live demo with uploads and privacy safeguards | |
+| 6 | Street-level refinement for New York | |
+
+## How it's scored
+
+Each guess is scored by its great-circle distance from the true spot. The report gives:
+
+- the share of guesses within 1 km (street), 25 km (city), 200 km (region), 750 km (country) and 2,500 km (continent),
+- the median miss in km,
+- the average GeoScore: 5000 × e^(−d / 1492.7) points per image, a GeoGuessr-style score where 5,000 is a perfect guess.
+
+## Setup
+
+Requires [uv](https://docs.astral.sh/uv/). On Windows on ARM this runs natively (Python 3.13, ARM64 PyTorch).
+
+```
+uv sync
+uv run python scripts/fetch_osv5m.py        # OSV-5M test labels + one image shard (~2.4 GB)
+uv run python scripts/make_sample.py        # fixed 2,000-image country-balanced sample
+uv run python scripts/run_prior.py --prior geoclip   # ~1 hour on a laptop CPU
+uv run pytest
+```
+
+## Privacy
+
+Astrolabe is for street scenes, not for finding people. The public demo will show coarse (city-level) answers for uploads, reject photos with faces, and keep nothing.
+
+## Data and credits
+
+- Evaluation images come from [OSV-5M](https://huggingface.co/datasets/osv5m/osv5m) (Astruc et al., CVPR 2024), licensed CC-BY-SA 4.0. The sample ID list in `eval/` is derived from it and shares that license.
+- The baseline model is [GeoCLIP](https://github.com/VicenteVivan/geo-clip) (Vivanco et al., NeurIPS 2023), MIT license.
