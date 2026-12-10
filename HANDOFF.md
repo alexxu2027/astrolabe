@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 3 is in progress on branch `phase3-wip`.** Step 3a is done: a second test set of everyday Flickr photos (Im2GPS3k) and all five image models run on it. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a and 3b are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, and real country borders with a land-only background for the maps. Next is 3c, fusion. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -161,7 +161,7 @@ uv run python scripts/make_site.py            # then open site/index.html
 ### The plan
 
 - 3a. Everyday-photo test set, and every model on it. **Done.**
-- 3b. Country layer from Natural Earth borders (public domain) and a land-only background for the maps; relabel Im2GPS3k countries with real borders.
+- 3b. Country layer from Natural Earth borders (public domain) and a land-only background for the maps; relabel Im2GPS3k countries with real borders. **Done.**
 - 3c. Fusion engine (weighted log-pool, weights tuned on half and scored on the other half), first with PLONK (both checkpoints), the OSV-5M baseline and StreetCLIP's country guesses; per-source explanation of every answer.
 - 3d. Text clues: OCR, writing system, language, web endings and phone codes, place names (GeoNames). Measure how often each fires on each test set.
 - 3e. A "why" line per photo on the page. Pages stays off.
@@ -190,6 +190,30 @@ Full table: `results/comparison_im2gps3k.md`. In words:
 - `src/astrolabe/datasets.py`: the two test sets in one place. `run_prior.py` and `score.py` take `--dataset {osv5m,im2gps3k}`; OSV-5M file names are unchanged (re-scoring OSV-5M gives identical numbers).
 - `PlonkPrior(checkpoint="yfcc")` (`plonk_yfcc`): PLONK's Flickr checkpoint. It reads DINOv2 image features. PLONK's own pipeline gets DINOv2 through torch.hub, which runs code downloaded from GitHub and needs torchvision (none on the laptop). We load the same weights from Hugging Face instead (`encoders.DinoV2Encoder`). `scripts/check_dinov2.py` downloads Meta's official weights file, opens it as data only, and confirms the Hugging Face weights are **identical** tensor for tensor; the preprocessing was matched by reading PLONK's code and is covered by tests. (A first version of the check ran PLONK's torch.hub path; the permission system blocked it because it executes downloaded code, so it was rewritten this way.) The 1.1 GB official weights file is in `data/cache/` and can be deleted.
 - 4 new tests (28 total).
+
+### 3b: country borders and a land-only background (done)
+
+**What was built**
+
+- `src/astrolabe/borders.py` + `scripts/build_borders.py`: Natural Earth 1:10m country borders (public domain) in `data/natural_earth/` (gitignored; rebuild with the script, ~5 s). `Borders.country_of(lat, lon)` gives a point's country (nearest country for points at sea, or "" beyond `max_sea_km`); `Borders.cells(3)` gives each country's H3 cells, counting any cell that overlaps its land so small islands get one. 14,350 of the 41,162 res-3 cells are land. Fusion (3c) will use the cell table to turn country clues into maps.
+- Codes match OSV-5M's: Natural Earth folds territories into their parent, so a land piece takes the OSV-5M majority label of the photos inside it when that label is a code Natural Earth lacks (Reunion, Guadeloupe, Martinique, French Guiana, Mayotte, Svalbard, Christmas Island, Caribbean Netherlands). Photo-less pieces within 200 km of a relabelled sibling follow it (Sint Eustatius follows Saba). Restricting relabels to codes Natural Earth lacks stopped bad relabels from noisy labels (an Indonesian island had become "Singapore").
+- **OSV-5M's labels are noisy near borders** (they follow the nearest named place: a "Yemen" photo at 53.1° E is in Oman, "Togo" photos at 0.5° E are in Ghana). Real borders agree with them for 94.5% of our 2,000 road photos. So each test set keeps one consistent rule for truth and guesses: OSV-5M keeps its own labels and the nearest-OSV-image rule (Phase 1 numbers unchanged); Im2GPS3k uses real borders for both. `score.py` now always takes the true country from the current sample file.
+- `HexMap` takes a `Base`: the background either even over every cell (as in Phase 2) or mostly over land, with a small share (2%) left over every cell so a photo at sea is never impossible. Ranks and regions handle the two tiers of tied cells. With the even base, results are identical to Phase 2 (checked by a test on random maps and by re-running the Phase 2 scoring: every row the same).
+- `build_candidates.py` and `score_maps.py` take `--dataset`; `score_maps.py` also `--base {uniform,land}`. Results files: `results/maps_comparison{,_land,_im2gps3k,_im2gps3k_land}.md` and matching settings/metrics JSON. 7 new tests (35 total; the borders tests skip if the border files aren't built).
+
+**Results** (x blind = how many times more probability on the true hexagon than an even spread over Earth; test halves only)
+
+| Model | Road photos, even bg | Road photos, land bg | Everyday photos, even bg | Everyday photos, land bg |
+|---|---|---|---|---|
+| PLONK (road) | 348 | **414** | 125 | 146 |
+| PLONK (Flickr) | 7 | 12 | 561 | 694 |
+| OSV-5M baseline | 157 | 214 | 63 | 82 |
+| GeoCLIP | 60 | 68 | 1,184 | **1,296** |
+
+- **The land background helps every model on both test sets** (by 10 to 70%), so it becomes the default for fusion. It did **not** fix PLONK's overconfident tails: its 90% region still holds the truth only ~81-83% of the time. That is for fusion's weights to handle.
+- **On everyday photos GeoCLIP makes the best map** (1,296x), even though PLONK's Flickr version has the better single guess (153 vs 241 km median). GeoCLIP's maps are sharp and well calibrated (its 90% region holds the truth 91% of the time).
+- **PLONK's Flickr version is very poor on road photos** (7x; median miss ~3,100 km). Checked it is not a bug: on the 53 European road photos it misses by a median 408 km, but across the country-balanced sample it guesses "United States" for 12% of photos. Flickr is dominated by the US and Europe. It is a specialist for everyday photos, which is what fusion weights are for.
+- Map settings (bandwidth, background) differ by test set for the same model; fusion will need one setting per model across both, or a photo-type signal. Noted for 3c.
 
 ## Open questions for Alex
 

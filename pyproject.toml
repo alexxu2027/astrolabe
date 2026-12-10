@@ -18,6 +18,7 @@ dependencies = [
     "scipy",
     "pycountry",
     "h3>=4.5.1",
+    "shapely>=2.2.0",
 ]
 
 [project.optional-dependencies]

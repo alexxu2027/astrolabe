@@ -51,15 +51,28 @@ def main() -> None:
 
     from astrolabe.datasets import get
     ds = get(args.dataset)
-    sample_ids = pd.read_csv(ds.sample, dtype={"id": str})["id"]
-    lookup = CountryLookup(ROOT / "data" / "osv5m" / "test.csv", exclude_ids=sample_ids)
+    sample = pd.read_csv(ds.sample, dtype={"id": str})
+    sample_ids = sample["id"]
+    true_country = sample.set_index("id")["country"]
+    # Label guesses with the same rule as the truth labels. OSV-5M's labels
+    # follow the nearest named place, so its guesses use the nearest OSV-5M
+    # image; Im2GPS3k's labels come from real borders, so its guesses do too.
+    if ds.name == "osv5m":
+        lookup = CountryLookup(ROOT / "data" / "osv5m" / "test.csv", exclude_ids=sample_ids)
+    else:
+        from astrolabe.borders import Borders
+        lookup = Borders()
 
     table = []
     for name in ORDER:
         f = RESULTS / f"{name}{ds.tag}_predictions.csv"
         if not f.exists():
             continue
-        pred, m = score_one(pd.read_csv(f, dtype={"id": str}), lookup)
+        pred = pd.read_csv(f, dtype={"id": str})
+        # The true country always comes from the current sample file, not the
+        # copy written into the predictions at run time (labels can be improved later).
+        pred["country"] = pred["id"].map(true_country)
+        pred, m = score_one(pred, lookup)
         pred.to_csv(f, index=False, float_format="%.5f")
         run_f = RESULTS / f"{name}{ds.tag}_run.json"
         if run_f.exists():

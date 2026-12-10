@@ -1,0 +1,23 @@
+{
+  "res": 3,
+  "dataset": "im2gps3k",
+  "base": "uniform",
+  "sea_share": null,
+  "split": "tune = even numeric id or even crc32 of the id; test = the rest",
+  "plonk": {
+    "bandwidth_km": 100,
+    "background": 0.1
+  },
+  "plonk_yfcc": {
+    "bandwidth_km": 50,
+    "background": 0.1
+  },
+  "osv5m_baseline": {
+    "bandwidth_km": 50,
+    "background": 0.3
+  },
+  "geoclip": {
+    "bandwidth_km": 25,
+    "background": 0.1
+  }
+}

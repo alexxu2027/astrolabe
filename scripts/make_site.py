@@ -84,7 +84,7 @@ def main() -> None:
             s = settings[p]
             m = from_points(la[k], lo[k], w[k], res=res, bandwidth_km=s["bandwidth_km"],
                             background=s["background"])
-            total = m.probs + m.per_cell_background
+            total = m.totals
             keep = min(args.max_cells, int(np.searchsorted(np.cumsum(total), 0.9)) + 1, len(m.cells))
             blat, blon = m.top
             area90, _ = m.region(0.9)

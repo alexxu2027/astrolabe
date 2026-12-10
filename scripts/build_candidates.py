@@ -8,6 +8,7 @@ and saves them to data/candidates/<prior>.npz (gitignored; rebuild any time):
                   samples from PLONK's distribution, so the map is their
                   density. (run_prior.py weights each draw by its density to
                   pick a mode; using those weights here would count density twice.)
+  plonk_yfcc      PLONK's Flickr checkpoint, the same way
   osv5m_baseline  its 200 most likely quadtree cells, at their regressed points
   geoclip         its 1,000 most likely gallery points (of 100,000)
 
@@ -16,7 +17,8 @@ as a country clue, not as a map.
 
 The Phase 1 point guesses and results/comparison.md are not touched.
 
-Usage: uv run python scripts/build_candidates.py [--priors plonk osv5m_baseline geoclip] [--limit N]
+Usage: uv run python scripts/build_candidates.py [--dataset {osv5m,im2gps3k}]
+           [--priors plonk plonk_yfcc osv5m_baseline geoclip] [--limit N]
 """
 
 import argparse
@@ -36,9 +38,9 @@ CACHE = ROOT / "data" / "cache"
 
 def load(name: str):
     """Returns (prior, equal_weights)."""
-    if name == "plonk":
+    if name in ("plonk", "plonk_yfcc"):
         from astrolabe.priors.plonk_prior import PlonkPrior
-        return PlonkPrior(n_samples=256), True
+        return PlonkPrior(checkpoint="osv5m" if name == "plonk" else "yfcc", n_samples=256), True
     if name == "osv5m_baseline":
         from astrolabe.priors.osv5m_baseline_prior import OSV5MBaselinePrior
         return OSV5MBaselinePrior(top_k=200), False
@@ -50,12 +52,14 @@ def load(name: str):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--priors", nargs="+", default=["plonk", "osv5m_baseline", "geoclip"])
-    ap.add_argument("--sample", default="eval/osv5m_sample_2000.csv")
+    ap.add_argument("--priors", nargs="+", default=["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"])
+    ap.add_argument("--dataset", default="osv5m", choices=["osv5m", "im2gps3k"])
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
 
-    sample = pd.read_csv(ROOT / args.sample, dtype={"id": str})
+    from astrolabe.datasets import get
+    ds = get(args.dataset)
+    sample = pd.read_csv(ds.sample, dtype={"id": str})
     if args.limit:
         sample = sample.head(args.limit)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -63,7 +67,8 @@ def main() -> None:
     for name in args.priors:
         prior, equal = load(name)
         encoder = getattr(prior, "encoder", None)
-        cache_file = CACHE / f"streetclip_{Path(args.sample).stem}.npz"
+        enc_name = type(encoder).__name__.removesuffix("Encoder").lower() if encoder is not None else ""
+        cache_file = CACHE / f"{enc_name}_{ds.sample.stem}.npz"
         if encoder is not None and cache_file.exists():
             encoder.load_cache(cache_file)
         bs = getattr(prior, "batch_size", 16)
@@ -73,7 +78,7 @@ def main() -> None:
             chunk = sample.iloc[start : start + bs]
             images = []
             for p in chunk["path"]:
-                with Image.open(OSV / p) as im:
+                with Image.open(ds.images / p) as im:
                     images.append(im.convert("RGB"))
             keys = list(chunk["id"])
             outs = prior.predict(images, keys=keys) if encoder is not None else prior.predict(images)
@@ -81,7 +86,7 @@ def main() -> None:
                 lats.append(o.lats)
                 lons.append(o.lons)
                 weights.append(np.full(len(o.weights), 1.0 / len(o.weights)) if equal else o.weights)
-        suffix = f"_limit{args.limit}" if args.limit else ""
+        suffix = ds.tag + (f"_limit{args.limit}" if args.limit else "")
         path = OUT / f"{name}{suffix}.npz"
         # ids as plain strings, so the file loads without pickle
         np.savez_compressed(path, ids=sample["id"].to_numpy(dtype=str), lats=np.stack(lats), lons=np.stack(lons),

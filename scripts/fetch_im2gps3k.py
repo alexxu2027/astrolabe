@@ -56,13 +56,12 @@ def main() -> None:
     print(f"labels: {len(labels)} of {len(on_disk)} images have coordinates -> {(OUT / 'labels.csv').relative_to(ROOT)}")
 
     # The sample file the run and score scripts read. Im2GPS3k has no country
-    # labels, so each photo gets the country of the nearest OSV-5M test image
-    # (the same rule used to label guesses). Near borders and at sea this can
-    # be wrong; Phase 3b replaces it with real country borders.
-    from astrolabe.countries import CountryLookup
-    lookup = CountryLookup(ROOT / "data" / "osv5m" / "test.csv")
+    # labels, so each photo gets the country whose border contains it (the
+    # nearest country for photos taken at sea or on a coast the outline misses).
+    # scripts/score.py labels guesses the same way. Needs scripts/build_borders.py.
+    from astrolabe.borders import Borders
     sample = labels[["id", "latitude", "longitude"]].copy()
-    sample["country"] = lookup.country_of(sample["latitude"], sample["longitude"])
+    sample["country"] = Borders().country_of(sample["latitude"], sample["longitude"])
     sample["path"] = sample["id"]
     sample.to_csv(OUT / "sample.csv", index=False)
     print(f"sample: {len(sample)} photos in {sample['country'].nunique()} countries -> data/im2gps3k/sample.csv")

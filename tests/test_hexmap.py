@@ -71,3 +71,60 @@ def test_rejects_bad_input():
         from_points([1.0], [1.0], [0.0])
     with pytest.raises(ValueError):
         from_points([1.0], [1.0], [1.0], background=1.0)
+
+
+# --- land-aware background (Phase 3b) ---------------------------------------
+
+from astrolabe.hexmap import Base, HexMap  # noqa: E402
+
+NYC = (40.71, -74.0)
+LAND = frozenset({h3.latlng_to_cell(*NYC, 3), h3.latlng_to_cell(48.85, 2.35, 3), h3.latlng_to_cell(-33.9, 151.2, 3)})
+
+
+def test_land_base_mass_and_tiers():
+    base = Base(3, LAND, sea_share=0.1)
+    (v_land, n_land), (v_sea, n_sea) = base.tiers
+    assert n_land == 3 and n_sea == num_cells(3) - 3
+    assert v_land * n_land + v_sea * (n_land + n_sea) - (0.1 / num_cells(3)) * n_land == pytest.approx(1.0)
+    m = from_points([10.0], [20.0], [1.0], res=3, bandwidth_km=0.01, background=0.3, base=base)
+    total = m.totals.sum() + sum(m.bg_of(c) for c in LAND) + (num_cells(3) - 4) * m.bg_of("8001fffffffffff")
+    assert total == pytest.approx(1.0)
+
+
+def test_land_cells_beat_sea_cells():
+    base = Base(3, LAND, sea_share=0.02)
+    m = from_points([10.0], [20.0], [1.0], res=3, bandwidth_km=0.01, background=0.3, base=base)
+    assert m.prob_at(*NYC) > 100 * m.prob_at(0.0, -150.0)  # mid-Pacific
+    assert m.prob_at(0.0, -150.0) > 0  # never zero
+    assert m.rank_of(*NYC) == pytest.approx(2 + 1)  # explicit cell, then the 3 land cells tie: ranks 2-4, mean 3
+    assert m.rank_of(0.0, -150.0) > 4
+
+
+def test_land_region_takes_land_before_sea():
+    base = Base(3, LAND, sea_share=0.02)
+    m = from_points([10.0], [20.0], [1.0], res=3, bandwidth_km=0.01, background=0.3, base=base)
+    # 0.7 explicit + 0.3 * 0.98 * (3/3) land ~= 0.994: the 0.95 region is the explicit cell plus some land.
+    k, frac = m.region(0.95)
+    assert 1 < k <= 4 and 0 < frac <= 1
+    assert m.contains(*NYC, 0.95) == pytest.approx(frac)
+    assert m.contains(0.0, -150.0, 0.95) == 0.0
+
+
+def _old_region(probs, bg_total, n_total, mass):
+    bg = bg_total / n_total
+    cum = np.cumsum(probs + bg)
+    k = int(np.searchsorted(cum, mass - 1e-12)) + 1
+    if k <= len(probs):
+        return float(k), 0.0
+    extra = min(n_total - len(probs), (mass - cum[-1]) / bg)
+    return len(probs) + extra, extra / (n_total - len(probs))
+
+
+def test_uniform_base_matches_the_phase2_formulas():
+    rng = np.random.default_rng(1)
+    for _ in range(20):
+        n = int(rng.integers(5, 400))
+        m = from_points(rng.uniform(-60, 70, n), rng.uniform(-180, 180, n), rng.random(n), res=3,
+                        bandwidth_km=float(rng.choice([25, 100, 400])), background=float(rng.choice([0.01, 0.1, 0.5])))
+        for mass in (0.5, 0.9, 0.99):
+            assert m.region(mass) == pytest.approx(_old_region(m.probs, m.background, num_cells(3), mass))
