@@ -11,6 +11,9 @@ dependencies = [
     "tqdm",
     "huggingface_hub",
     "torch",
+    # Listed directly (GeoCLIP already pulls it in) so the PyTorch index rules
+    # below apply to it too. Not on Windows ARM; see override-dependencies.
+    "torchvision ; sys_platform != 'win32' or platform_machine != 'ARM64'",
     "geoclip",
     "scipy",
     "pycountry",
@@ -48,13 +51,30 @@ override-dependencies = [
     "geos ; sys_platform == 'never'",
 ]
 
-# PyTorch's CPU index has native win_arm64 wheels for Python 3.11-3.13.
+# Where PyTorch comes from, per machine:
+# - Windows x64 (the RTX 3050 desktop): the CUDA 13.2 build, the only CUDA build
+#   of torch 2.15 for Windows. Needs an NVIDIA driver new enough for CUDA 13.2.
+# - Everything else, including the Windows ARM laptop: the CPU build. PyTorch's
+#   CPU index has native win_arm64 wheels for Python 3.11-3.13.
+# Check with: uv run python -c "import torch; print(torch.cuda.is_available())"
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+torch = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
+    { index = "pytorch-cpu", marker = "sys_platform != 'win32' or platform_machine != 'AMD64'" },
+]
+torchvision = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
+    { index = "pytorch-cpu", marker = "sys_platform != 'win32' or platform_machine != 'AMD64'" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
 [tool.pytest.ini_options]

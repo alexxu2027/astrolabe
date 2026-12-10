@@ -11,12 +11,12 @@ Most geolocation systems give you a pin and nothing else. Astrolabe builds its a
 
 ## Status
 
-Phase 0 is done: the evaluation harness and a GeoCLIP baseline. See [HANDOFF.md](HANDOFF.md) for where things stand, and the phase plan below.
+Phases 0 and 1 are done: the evaluation harness, and a side-by-side comparison of four open image models ([results/comparison.md](results/comparison.md)). See [HANDOFF.md](HANDOFF.md) for where things stand, and the phase plan below.
 
 | Phase | What | Status |
 |---|---|---|
 | 0 | Environment, OSV-5M sample, metrics, GeoCLIP baseline | done: GeoScore 2,345, 42% within 750 km |
-| 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | |
+| 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | done: PLONK best, GeoScore 3,529, 56% right country, median miss 155 km |
 | 2 | Hexagon map and a static heatmap page | |
 | 3 | Text clues (OCR, script, language) and fusion with per-clue explanations | |
 | 4 | Checked VLM clues and plates | |
@@ -33,15 +33,19 @@ Each guess is scored by its great-circle distance from the true spot. The report
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/). On Windows on ARM this runs natively (Python 3.13, ARM64 PyTorch).
+Requires [uv](https://docs.astral.sh/uv/). On Windows x64 it installs the CUDA 13.2 build of PyTorch and uses an NVIDIA GPU if there is one. On Windows on ARM it runs natively on the CPU (Python 3.13, ARM64 PyTorch).
 
 ```
-uv sync
-uv run python scripts/fetch_osv5m.py        # OSV-5M test labels + one image shard (~2.4 GB)
-uv run python scripts/make_sample.py        # fixed 2,000-image country-balanced sample
-uv run python scripts/run_prior.py --prior geoclip   # ~1 hour on a laptop CPU
+uv sync --extra priors
+uv run python scripts/fetch_osv5m.py            # OSV-5M test labels + one image shard (~2.4 GB)
+uv run python scripts/fetch_osv5m_baseline.py   # OSV-5M baseline code, pinned commit
+uv run python scripts/make_sample.py            # fixed 2,000-image country-balanced sample
+uv run python scripts/run_prior.py --prior plonk   # also geoclip, streetclip, osv5m_baseline
+uv run python scripts/score.py                  # metrics and results/comparison.md
 uv run pytest
 ```
+
+A full run takes minutes per model on an RTX 3050 and about an hour or more per model on a laptop CPU.
 
 ## Privacy
 

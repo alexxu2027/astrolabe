@@ -1,0 +1,23 @@
+{
+  "n": 2000,
+  "within_1km": 0.0,
+  "within_25km": 0.1085,
+  "within_200km": 0.5435,
+  "within_750km": 0.717,
+  "within_2500km": 0.843,
+  "median_km": 155.2495659517067,
+  "mean_km": 1638.1736300381315,
+  "geoscore": 3528.5417564178297,
+  "country_accuracy": 0.564,
+  "country_accuracy_country_avg": 0.5203376756372148,
+  "geoscore_country_avg": 3413.4859671436116,
+  "prior": "plonk",
+  "sample": "eval/osv5m_sample_2000.csv",
+  "load_seconds": 10.6,
+  "seconds_per_image": 0.038,
+  "note": "seconds_per_image excludes image encoding that was served from the shared cache",
+  "device": "cuda",
+  "machine": "AMD64",
+  "python": "3.13.18",
+  "torch": "2.15.0+cu132"
+}
