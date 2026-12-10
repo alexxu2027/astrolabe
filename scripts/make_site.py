@@ -5,9 +5,9 @@ not all Europe), builds each prior's map with the settings chosen by
 scripts/score_maps.py, and writes the most likely cells (up to 90% of the
 probability, at most --max-cells) as hexagon outlines with their probabilities.
 
-Photos are copied as small thumbnails to site/img/, which is gitignored: OSV-5M
-photos are CC-BY-SA 4.0 and need per-photo credit, so whether to publish them
-is a separate decision. The page shows the credit under each photo.
+Photos are copied as small thumbnails to site/img/, which is committed so the
+page works for anyone (Alex agreed 2026-12-10). OSV-5M photos are CC-BY-SA 4.0:
+the page credits each photographer, and site/img/README.md states the license.
 
 Open site/index.html in a browser; no server needed.
 

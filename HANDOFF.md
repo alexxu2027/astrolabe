@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 2 is done on branch `phase2-wip`** (pushed, not merged; built overnight 2026-12-10 while Alex was away, so the calls marked "my call" below are Claude's and need Alex's review). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
+**Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
 **Phase 1 is done and merged into `main`.** All four image models have been run on the same 2,000 photos. PLONK is the default (Alex confirmed 2026-12-10).
 
@@ -107,7 +107,7 @@ History: the laptop run was stopped twice for low memory, with StreetCLIP half d
 - `src/astrolabe/hexmap.py`: `HexMap` and `from_points`. Each candidate point spreads its weight over nearby hexagons with a Gaussian kernel (cut off at 3 bandwidths), plus a "background" share spread evenly over every cell on Earth so nothing is ever zero (Phase 3's log-pool multiplies maps, and a zero would veto a place). Helpers: probability at a place, rank of the true cell, smallest region holding X% of the probability, whether the truth is inside it. 9 tests in `tests/test_hexmap.py`.
 - `scripts/build_candidates.py`: saves each model's full spread to `data/candidates/` (gitignored): PLONK 256 equal-weight draws, OSV-5M baseline top 200 cells, GeoCLIP top 1,000 points. About 8 minutes on the 3050. Phase 1 point guesses are untouched.
 - `scripts/score_maps.py`: picks each model's bandwidth and background share by log score on the even-id half of the sample, then reports every number on the odd-id half. Writes `results/maps_comparison.md`, `results/maps_metrics.json` (with the full tuning grid) and `results/map_settings.json` (the chosen settings, used by the page and later by fusion).
-- `scripts/make_site.py` + `site/index.html` + `site/data.js`: the static page. A summary table, then 24 test-half photos (one per country) with each model's heatmap, the true location, and per-photo stats; a switch flips between models. Open `site/index.html` from disk; no server. Photos go to `site/img/`, which is gitignored (see open questions).
+- `scripts/make_site.py` + `site/index.html` + `site/data.js`: the static page. A summary table, then 24 test-half photos (one per country) with each model's heatmap, the true location, and per-photo stats; a switch flips between models. Open `site/index.html` from disk; no server. Photo thumbnails are in `site/img/` and committed (about 1 MB, CC-BY-SA 4.0, credited on the page).
 
 ### Results (H3 resolution 3, cells about 12,400 km², 964 test photos)
 
@@ -153,8 +153,6 @@ Text clues (OCR, script, language) and fusion with per-clue explanations, using 
 
 ## Open questions for Alex
 
-- Review the overnight calls above, then merge `phase2-wip` into `main`?
-- Photos on the page: OSV-5M photos are CC-BY-SA 4.0, so publishing them (in the repo or on GitHub Pages) is allowed with per-photo credit, which the page shows. Commit the 24 thumbnails (about 1 MB) so the page works for anyone, or keep them out?
-- Publish the page on GitHub Pages now, or wait for Phase 3?
+- None right now. Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them.
 
 Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.

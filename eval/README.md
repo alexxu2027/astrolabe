@@ -14,4 +14,4 @@ Balancing by country makes the test harder than the raw OSV-5M test set, which l
 
 ## License and attribution
 
-The rows are derived from [OSV-5M](https://huggingface.co/datasets/osv5m/osv5m) (Astruc et al., "OpenStreetView-5M: The Many Roads to Global Visual Geolocation", CVPR 2024), which is released under **CC-BY-SA 4.0**. This file is shared under the same license. The underlying photos come from Mapillary contributors; the `creator_username` column credits each one. The images themselves are not in this repo; `scripts/fetch_osv5m.py` downloads them.
+The rows are derived from [OSV-5M](https://huggingface.co/datasets/osv5m/osv5m) (Astruc et al., "OpenStreetView-5M: The Many Roads to Global Visual Geolocation", CVPR 2024), which is released under **CC-BY-SA 4.0**. This file is shared under the same license. The underlying photos come from Mapillary contributors; the `creator_username` column credits each one. The evaluation images are not in this repo; `scripts/fetch_osv5m.py` downloads them. The only photos in the repo are the 24 page thumbnails in `site/img/` (see its README).
