@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrolabe heatmaps</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --surface-0: #f6f6f4;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --border: #e2e2e0;
+    --accent: #1757ac;
+    --truth: #191919;
+    --truth-ring: #ffffff;
+    /* sequential blue, light to dark: probability per hexagon */
+    --seq-1: #b6d5f8; --seq-2: #84b9f3; --seq-3: #519ced; --seq-4: #2370cd; --seq-5: #0e3d7e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --surface-0: #111111; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --border: #2c2c2c; --accent: #6aabf1; --truth: #efefef; --truth-ring: #191919;
+    }
+  }
+  :root[data-theme="dark"] {
+    --surface-0: #111111; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --border: #2c2c2c; --accent: #6aabf1; --truth: #efefef; --truth-ring: #191919;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .lede { color: var(--text-secondary); max-width: 760px; margin: 0 0 20px; }
+  .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--surface-1); color: var(--text-primary); padding: 8px 14px;
+                font: inherit; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .legend { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; flex-wrap: wrap; }
+  .legend .ramp { display: inline-flex; gap: 2px; }
+  .legend .ramp span { width: 22px; height: 12px; border-radius: 2px; }
+  .legend .truth { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+                   background: var(--truth); box-shadow: 0 0 0 2px var(--truth-ring), 0 0 0 3px var(--truth); margin-left: 12px; }
+  .table-wrap { overflow-x: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  tr.active td { font-weight: 600; }
+  .note { color: var(--text-secondary); font-size: 13px; margin: 8px 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .photo { aspect-ratio: 16 / 9; background: var(--border); display: block; width: 100%; object-fit: cover; }
+  .photo-missing { display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 13px; }
+  .map { height: 240px; }
+  .body { padding: 10px 14px 14px; }
+  .title { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+  .stats b { color: var(--text-primary); font-weight: 600; }
+  .credit { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+  .credit a { color: inherit; }
+  .leaflet-container { background: var(--border); font: inherit; }
+  @media (max-width: 400px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Astrolabe heatmaps</h1>
+  <p class="lede">Where each image model thinks a street photo was taken. Each hexagon is about
+    <span id="cellkm"></span> km²; darker means more likely. The map shows the most likely hexagons
+    holding 90% of the probability. The dot is the true location. Photos are from the test half of the
+    sample, so none of them were used to tune the maps.</p>
+
+  <div class="table-wrap"><table id="summary"></table></div>
+  <p class="note">Scored on <span id="ntest"></span> test photos. "x blind" is how many times more probability the map puts on the
+    right hexagon than an even spread over Earth would (geometric mean). A well-calibrated map's 90% region holds the truth about 90% of the time.</p>
+
+  <div class="controls">
+    <div class="seg" id="prior" role="group" aria-label="Image model"></div>
+    <div class="legend" aria-hidden="true">less likely <span class="ramp" id="ramp"></span> more likely
+      <span class="truth"></span> true location</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.ASTROLABE;
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const seq = () => [1, 2, 3, 4, 5].map((i) => css(`--seq-${i}`));
+  const fmt = (x) => x.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const pct = (x) => (100 * x).toFixed(x < 0.1 ? 1 : 0) + "%";
+  // "times blind": whole numbers when large, two significant digits when small (0.3x, 4.7x).
+  const times = (x) => (x >= 10 ? fmt(x) : Number(x.toPrecision(2)).toString()) + "x";
+  let prior = "plonk";
+  try { prior = localStorage.getItem("astrolabe.prior") || prior; } catch (e) {}
+  if (!D.priors.some((p) => p.id === prior)) prior = D.priors[0].id;
+
+  document.getElementById("cellkm").textContent = fmt(D.cell_km2);
+  document.getElementById("ntest").textContent = D.summary.length ? fmt(D.summary[0].n_test) : "";
+  document.getElementById("ramp").innerHTML = seq().map((c) => `<span style="background:${c}"></span>`).join("");
+
+  function renderSummary() {
+    const rows = D.summary.map((s) => `<tr class="${s.prior === prior ? "active" : ""}"><td>${s.label}</td>
+      <td>${fmt(s.times_blind)}</td><td>${pct(s.top1)}</td><td>${pct(s.top10)}</td>
+      <td>${pct(s.cover50)}</td><td>${pct(s.cover90)}</td><td>${fmt(s.area90_km2)} km²</td>
+      <td>${fmt(s.best_cell_median_miss_km)} km</td></tr>`).join("");
+    document.getElementById("summary").innerHTML = `<thead><tr><th>Model</th><th>x blind</th><th>Top hexagon right</th>
+      <th>In top 10</th><th>50% region holds truth</th><th>90% region holds truth</th><th>90% region size (median)</th>
+      <th>Best hexagon miss (median)</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+
+  const seg = document.getElementById("prior");
+  seg.innerHTML = D.priors.map((p) => `<button data-id="${p.id}">${p.label}</button>`).join("");
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    prior = b.dataset.id;
+    try { localStorage.setItem("astrolabe.prior", prior); } catch (e) {}
+    update();
+  });
+
+  const cards = D.items.map((it) => {
+    const el = document.createElement("article");
+    el.className = "card";
+    el.innerHTML = `<img class="photo" alt="Street photo, ${it.country}" loading="lazy" src="img/${it.id}.jpg">
+      <div class="map" role="img" aria-label="Probability map for the photo from ${it.country}"></div>
+      <div class="body"><div class="title"><span>${it.country}</span><span class="miss"></span></div>
+      <div class="stats"></div>
+      <div class="credit">Photo: ${it.credit.replace(/[<>&]/g, "")} via Mapillary, OSV-5M, CC-BY-SA 4.0</div></div>`;
+    el.querySelector("img").addEventListener("error", (e) => {
+      const ph = document.createElement("div");
+      ph.className = "photo photo-missing"; ph.textContent = "Photo not included (run scripts/make_site.py)";
+      e.target.replaceWith(ph);
+    });
+    document.getElementById("grid").appendChild(el);
+    return { it, el, map: null, layer: null };
+  });
+
+  function drawCard(c) {
+    if (!c.map) {
+      c.map = L.map(c.el.querySelector(".map"), { worldCopyJump: true, attributionControl: true, scrollWheelZoom: false });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { maxZoom: 10, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(c.map);
+    }
+    if (c.layer) c.layer.remove();
+    const m = c.it.maps[prior];
+    const ramp = seq();
+    const pmax = m.cells.length ? m.cells[0].p : 1;
+    const layer = L.featureGroup();
+    m.cells.forEach((cell) => {
+      // Colour by share of the top cell's probability, on a log scale: each step is ~3x.
+      const r = Math.log(cell.p / pmax) / Math.log(3);
+      const step = Math.max(0, Math.min(4, 4 + Math.round(r)));
+      L.polygon(cell.ring, { stroke: true, color: ramp[step], weight: 0.5, fillColor: ramp[step], fillOpacity: 0.6 })
+        .bindTooltip(`${(100 * cell.p).toPrecision(2)}% chance in this hexagon`, { sticky: true }).addTo(layer);
+    });
+    const truth = [c.it.lat, c.it.lon];
+    L.circleMarker(truth, { radius: 6, color: css("--truth-ring"), weight: 2, fillColor: css("--truth"), fillOpacity: 1 })
+      .bindTooltip("True location", { direction: "top" }).addTo(layer);
+    layer.addTo(c.map);
+    c.layer = layer;
+    // Frame the truth plus the most likely hexagons (up to half the shown mass).
+    const bounds = L.latLngBounds([truth]);
+    let acc = 0;
+    for (const cell of m.cells) { bounds.extend(cell.ring); acc += cell.p; if (acc > 0.5) break; }
+    c.map.fitBounds(bounds.pad(0.25), { maxZoom: 7 });
+
+    c.el.querySelector(".miss").textContent = `best hexagon ${fmt(m.best_miss_km)} km off`;
+    c.el.querySelector(".stats").innerHTML = `
+      <span>Truth vs blind: <b>${times(m.times_blind)}</b></span>
+      <span>Truth's hexagon rank: <b>${m.rank <= 1000 ? fmt(m.rank) : "beyond 1,000"}</b></span>
+      <span>90% region: <b>${fmt(m.area90_km2)} km²</b></span>
+      <span>Truth inside it: <b>${m.in90 >= 1 ? "yes" : m.in90 > 0 ? pct(m.in90) + " chance" : "no"}</b></span>`;
+  }
+
+  const visible = new Set();
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+    const c = cards.find((x) => x.el === e.target);
+    if (e.isIntersecting) { visible.add(c); drawCard(c); } else visible.delete(c);
+  }), { rootMargin: "200px" });
+  cards.forEach((c) => io.observe(c.el));
+
+  function update() {
+    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === prior)));
+    renderSummary();
+    // Off-screen cards redraw with the new model when they scroll back into view.
+    visible.forEach(drawCard);
+  }
+  update();
+})();
+</script>
+</body>
+</html>
