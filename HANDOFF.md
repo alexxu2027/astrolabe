@@ -154,7 +154,7 @@ Text clues (OCR, script, language) and fusion with per-clue explanations, using 
 ## Open questions for Alex
 
 - Review the overnight calls above, then merge `phase2-wip` into `main`?
-- Photos on the page: OSV-5M photos are CC-BY-SA 4.0, so publishing them (in the repo or on GitHub Pages) is allowed with per-photo credit, which the page shows. Commit the 24 thumbnails (about 2 MB) so the page works for anyone, or keep them out?
+- Photos on the page: OSV-5M photos are CC-BY-SA 4.0, so publishing them (in the repo or on GitHub Pages) is allowed with per-photo credit, which the page shows. Commit the 24 thumbnails (about 1 MB) so the page works for anyone, or keep them out?
 - Publish the page on GitHub Pages now, or wait for Phase 3?
 
 Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.
