@@ -17,7 +17,7 @@ Phases 0 and 1 are done: the evaluation harness, and a side-by-side comparison o
 |---|---|---|
 | 0 | Environment, OSV-5M sample, metrics, GeoCLIP baseline | done: GeoScore 2,345, 42% within 750 km |
 | 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | done: PLONK best, GeoScore 3,529, 56% right country, median miss 155 km |
-| 2 | Hexagon map and a static heatmap page | |
+| 2 | Hexagon map and a static heatmap page | done on `phase2-wip`: PLONK map puts 348x more probability on the true hexagon than an even spread ([results/maps_comparison.md](results/maps_comparison.md), `site/index.html`) |
 | 3 | Text clues (OCR, script, language) and fusion with per-clue explanations | |
 | 4 | Checked VLM clues and plates | |
 | 5 | Live demo with uploads and privacy safeguards | |

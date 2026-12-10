@@ -4,7 +4,9 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 1 is done.** All four image models have been run on the same 2,000 photos. PLONK is the default (Alex confirmed 2026-12-10), and Phase 1 is merged into `main`.
+**Phase 2 is done on branch `phase2-wip`** (pushed, not merged; built overnight 2026-12-10 while Alex was away, so the calls marked "my call" below are Claude's and need Alex's review). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
+
+**Phase 1 is done and merged into `main`.** All four image models have been run on the same 2,000 photos. PLONK is the default (Alex confirmed 2026-12-10).
 
 ### Phase 0: GeoCLIP baseline, on 2,000 country-balanced OSV-5M street images
 
@@ -98,12 +100,61 @@ Checks done on the desktop runs:
 
 History: the laptop run was stopped twice for low memory, with StreetCLIP half done. The three full runs were then done on the 3050 desktop after the PyTorch fix above.
 
-## Next: Phase 2
+## Phase 2, probability maps and heatmap page: done on `phase2-wip` (2026-12-10)
 
-Build the H3 probability map from the default prior and a static heatmap page. Note: GeoCLIP keeps only its top 100 of 100,000 gallery points and the OSV-5M baseline its top 20 cells; the heatmap will likely want more of the spread (a one-number change in each prior).
+### What was built
+
+- `src/astrolabe/hexmap.py`: `HexMap` and `from_points`. Each candidate point spreads its weight over nearby hexagons with a Gaussian kernel (cut off at 3 bandwidths), plus a "background" share spread evenly over every cell on Earth so nothing is ever zero (Phase 3's log-pool multiplies maps, and a zero would veto a place). Helpers: probability at a place, rank of the true cell, smallest region holding X% of the probability, whether the truth is inside it. 9 tests in `tests/test_hexmap.py`.
+- `scripts/build_candidates.py`: saves each model's full spread to `data/candidates/` (gitignored): PLONK 256 equal-weight draws, OSV-5M baseline top 200 cells, GeoCLIP top 1,000 points. About 8 minutes on the 3050. Phase 1 point guesses are untouched.
+- `scripts/score_maps.py`: picks each model's bandwidth and background share by log score on the even-id half of the sample, then reports every number on the odd-id half. Writes `results/maps_comparison.md`, `results/maps_metrics.json` (with the full tuning grid) and `results/map_settings.json` (the chosen settings, used by the page and later by fusion).
+- `scripts/make_site.py` + `site/index.html` + `site/data.js`: the static page. A summary table, then 24 test-half photos (one per country) with each model's heatmap, the true location, and per-photo stats; a switch flips between models. Open `site/index.html` from disk; no server. Photos go to `site/img/`, which is gitignored (see open questions).
+
+### Results (H3 resolution 3, cells about 12,400 km², 964 test photos)
+
+| Model | Settings | x blind | Top hexagon right | In top 10 | 50% region holds truth | 90% region holds truth | 90% region size (median) |
+|---|---|---|---|---|---|---|---|
+| PLONK | 50 km, 10% background | 348 | 24% | 58% | 49% | 83% | 1.2 million km² |
+| OSV-5M baseline | 50 km, 30% background | 157 | 30% | 57% | 49% | 91% | 340 million km² |
+| GeoCLIP | 100 km, 10% background | 60 | 6% | 21% | 40% | 89% | 14 million km² |
+
+In words:
+
+- "x blind" is how many times more probability the map puts on the true hexagon than an even spread over Earth would (a geometric mean). PLONK's map is the most useful by this measure, which is the one that matters for fusion.
+- **PLONK's 50% region is well calibrated** (holds the truth 49% of the time). Its 90% region holds the truth only 83% of the time, so it is a bit overconfident in the tails. A wider background or a land-only background may help.
+- **The OSV-5M baseline is right more often at the very top** (30% top hexagon vs 24%), matching Phase 1's city-level finding. But it needed a 30% background share, the largest that scored well (0.5 was tried and was worse): when it is wrong, it is confidently wrong far away. That is why its 90% region covers about two thirds of Earth. Its sharp peak and PLONK's better spread look complementary for Phase 3.
+- GeoCLIP is last again.
+
+### Calls I made overnight (Alex to review)
+
+- Resolution 3 for everything. Finer cells (res 4, about 1,800 km²) would matter for city-level work later; log scores at different resolutions are not directly comparable, so this was not tuned.
+- The background is spread over every cell on Earth, oceans included. A land-only (or "where street photos exist") background is the obvious next improvement.
+- StreetCLIP is not mapped: it only knows country centres, so it fits Phase 3 as a country clue.
+- Tuning grid: bandwidths 25 to 400 km, backgrounds 0.001 to 0.5. All chosen settings are inside the grid.
+- The page uses OpenStreetMap's public tiles, which is fine for local viewing; a public demo with real traffic should switch to a tile provider that allows it.
+
+### Things that went wrong and were fixed
+
+- The first scoring run failed: candidate ids were saved as Python objects, which need pickle to load. Fixed (saved as plain strings) and the saved files were converted.
+- Self-review after step 3 found that a comment I added in `build_candidates.py` had swallowed the `lats`/`lons` arguments on the same line, so a rebuild would have saved files with no coordinates. Fixed in the next commit and checked on 8 images. The files used for the results were not affected (they were converted, not rebuilt).
+- The lower-memory version of `from_points` (one block per occupied cell, instead of one matrix that could reach ~800 MB for GeoCLIP) was written after step 1 but committed with that fix commit, not with step 3. The step 3 results were computed with it.
+- Report files are now written as UTF-8; Windows' default encoding garbled "km²".
+
+### How to rebuild Phase 2
+
+```
+uv run python scripts/build_candidates.py     # ~8 min on the 3050
+uv run python scripts/score_maps.py           # ~5 min, 10 worker processes
+uv run python scripts/make_site.py            # then open site/index.html
+```
+
+## Next: Phase 3
+
+Text clues (OCR, script, language) and fusion with per-clue explanations, using the weighted log-pool over these maps. StreetCLIP's country probabilities are a ready-made first clue.
 
 ## Open questions for Alex
 
-- None right now.
+- Review the overnight calls above, then merge `phase2-wip` into `main`?
+- Photos on the page: OSV-5M photos are CC-BY-SA 4.0, so publishing them (in the repo or on GitHub Pages) is allowed with per-photo credit, which the page shows. Commit the 24 thumbnails (about 2 MB) so the page works for anyone, or keep them out?
+- Publish the page on GitHub Pages now, or wait for Phase 3?
 
 Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.
