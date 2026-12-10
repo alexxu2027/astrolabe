@@ -1,0 +1,16 @@
+{
+  "res": 3,
+  "split": "tune = even image id, test = odd image id",
+  "plonk": {
+    "bandwidth_km": 50,
+    "background": 0.1
+  },
+  "osv5m_baseline": {
+    "bandwidth_km": 50,
+    "background": 0.3
+  },
+  "geoclip": {
+    "bandwidth_km": 100,
+    "background": 0.1
+  }
+}
