@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 1 is done.** All four image models have been run on the same 2,000 photos. PLONK is the proposed default (see Phase 1 below; Alex to confirm).
+**Phase 1 is done.** All four image models have been run on the same 2,000 photos. PLONK is the default (Alex confirmed 2026-12-10), and Phase 1 is merged into `main`.
 
 ### Phase 0: GeoCLIP baseline, on 2,000 country-balanced OSV-5M street images
 
@@ -79,7 +79,7 @@ Full table: `results/comparison.md`. In words:
 - **GeoCLIP** (trained on Flickr, not street views) is last on every measure, as expected.
 - Speed: PLONK's 0.04 s excludes the StreetCLIP encoding it reused from the cache; StreetCLIP's 0.10 s is the real cost of that encoding. The GeoCLIP number is from the laptop CPU, so the speed column mixes machines.
 
-**Default prior: PLONK (proposed, Alex to confirm).** Keep the OSV-5M baseline wired in as a second opinion for Phase 2/3.
+**Default prior: PLONK (Alex confirmed 2026-12-10).** Keep the OSV-5M baseline wired in as a second opinion for Phase 2/3.
 
 Checks done on the desktop runs:
 
@@ -104,6 +104,6 @@ Build the H3 probability map from the default prior and a static heatmap page. N
 
 ## Open questions for Alex
 
-- Confirm PLONK as the default prior.
-- Merge `phase1-wip` into `main`? It is pushed but not merged.
-- The laptop needs `git pull` on `phase1-wip` before more work there, then `uv sync --extra priors` (its PyTorch stays the CPU build).
+- None right now.
+
+Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.
