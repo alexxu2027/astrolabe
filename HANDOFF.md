@@ -55,14 +55,37 @@ uv run pytest
 - Brick patterns and shadows are not dedicated detectors. Wall material goes in the Phase 4 VLM clue form. Shadows get a cheap "best case" experiment after fusion exists, using OSV-5M's `captured_at` timestamps.
 - Commit and push after each phase.
 
-## Next: Phase 1, the prior bake-off
+## Phase 1, the prior bake-off: in progress (paused 2026-12-09)
 
-1. Add PLONK (`diff-plonk`, checkpoint `nicolas-dufour/PLONK_OSV_5M`), StreetCLIP (country text prompts) and the OSV-5M baseline (outputs radians; must run from its cloned repo) behind the same `Prior` interface in `src/astrolabe/priors/`.
-2. Check each one installs on Windows ARM. If one doesn't, run it on the 3050 PC instead and note it.
-3. Run all four on the same sample and write a side-by-side table in `results/`.
-4. Add country accuracy: map each guess to a country (Natural Earth boundaries) and compare with the true country.
-5. Pick the default prior.
+Done, but not yet committed:
+
+- PLONK, StreetCLIP and the OSV-5M baseline are all built behind the same `Prior` interface (`src/astrolabe/priors/`). All three install and run natively on the Windows ARM laptop.
+- Country accuracy is added (`src/astrolabe/countries.py`). It labels each guess by its nearest OSV-5M test image, with the sample itself left out. It matches the true country 99.4% of the time when given the true location.
+- `scripts/score.py` scores every predictions file and writes `results/comparison.md`.
+- Runs are resumable. `scripts/run_prior.py` saves `results/<prior>_predictions.partial.csv` and the StreetCLIP feature cache (`data/cache/`) every 5 batches, and a rerun carries on from there.
+- MIT license added (`LICENSE`).
+- 15 tests pass.
+- Smoke test on 16 images, median miss: PLONK 189 km, OSV-5M baseline 321 km, GeoCLIP 999 km, StreetCLIP 1,262 km. StreetCLIP only guesses country centres, so it is always coarse.
+
+Where the full run stopped: Claude Code twice stopped the background run because the laptop was low on memory. StreetCLIP has 1,000 of 2,000 photos saved. PLONK and the OSV-5M baseline have not started.
+
+To finish (about 4 to 5 hours on the laptop; close other apps first):
+
+```
+for p in streetclip plonk osv5m_baseline; do uv run python scripts/run_prior.py --prior $p --batch-size 8 >> data/run_$p.log 2>&1 || echo "FAILED $p"; done
+uv run python scripts/score.py
+```
+
+Then:
+
+1. Pick the default prior. PLONK is the expected winner.
+2. Update the README phase table and this file.
+3. Commit and push Phase 1. Leave out the `*.partial.csv` files.
+
+If memory stops it again, there are two ways around it. One is to start Claude Code with `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` set. The other is to run the job on the 3050 PC.
+
+After Phase 1, Phase 2 builds the H3 probability map and a static heatmap page.
 
 ## Open questions for Alex
 
-- A code license for the repo (MIT is the usual choice for a portfolio). There is none yet, which legally means "all rights reserved".
+- None right now. The license question is settled: MIT.

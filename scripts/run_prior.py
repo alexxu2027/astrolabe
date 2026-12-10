@@ -1,43 +1,54 @@
-"""Run an image prior over the evaluation sample and score it.
+"""Run an image prior over the evaluation sample and save its guesses.
 
-Writes:
-  results/<prior>_predictions.csv  one row per image: truth, top guess, miss in km
-  results/<prior>_metrics.json     headline metrics plus timing and machine info
+Writes results/<prior>_predictions.csv (truth and top guess per image) and
+results/<prior>_run.json (timing and machine info). Then run scripts/score.py
+to compute metrics for every prior and the comparison table.
 
-Usage: uv run python scripts/run_prior.py --prior geoclip [--sample eval/osv5m_sample_2000.csv] [--limit N]
+Usage: uv run python scripts/run_prior.py --prior {geoclip,plonk,streetclip,osv5m_baseline} [--limit N]
 """
 
 import argparse
+import inspect
 import json
 import platform
 import time
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
 from tqdm import tqdm
 
-from astrolabe.geo import geoscore, haversine_km, summarize
-
 ROOT = Path(__file__).resolve().parents[1]
 OSV = ROOT / "data" / "osv5m"
+CACHE = ROOT / "data" / "cache"
+PRIORS = ["geoclip", "plonk", "streetclip", "osv5m_baseline"]
 
 
-def load_prior(name: str):
+def load_prior(name: str, sample_ids):
     if name == "geoclip":
         from astrolabe.priors.geoclip_prior import GeoCLIPPrior
-
         return GeoCLIPPrior()
-    raise ValueError(f"unknown prior: {name}")
+    if name == "plonk":
+        from astrolabe.priors.plonk_prior import PlonkPrior
+        return PlonkPrior()
+    if name == "streetclip":
+        from astrolabe.countries import CountryLookup
+        from astrolabe.priors.streetclip_prior import StreetCLIPPrior
+        return StreetCLIPPrior(CountryLookup(OSV / "test.csv", exclude_ids=sample_ids))
+    if name == "osv5m_baseline":
+        from astrolabe.priors.osv5m_baseline_prior import OSV5MBaselinePrior
+        return OSV5MBaselinePrior()
+    raise ValueError(f"unknown prior {name!r}; choose from {PRIORS}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prior", default="geoclip")
+    ap.add_argument("--prior", required=True, choices=PRIORS)
     ap.add_argument("--sample", default="eval/osv5m_sample_2000.csv")
-    ap.add_argument("--limit", type=int, default=None, help="score only the first N images (smoke test)")
+    ap.add_argument("--limit", type=int, default=None, help="only the first N images (smoke test)")
+    ap.add_argument("--batch-size", type=int, default=None, help="images per batch (lower uses less memory)")
+    ap.add_argument("--save-every", type=int, default=5, help="save progress every N batches")
     args = ap.parse_args()
 
     sample = pd.read_csv(ROOT / args.sample, dtype={"id": str})
@@ -45,49 +56,74 @@ def main() -> None:
         sample = sample.head(args.limit)
 
     t0 = time.perf_counter()
-    prior = load_prior(args.prior)
+    prior = load_prior(args.prior, sample["id"])
     load_s = time.perf_counter() - t0
 
-    batch = getattr(prior, "batch_size", 16)
-    rows, infer_s = [], 0.0
-    for start in tqdm(range(0, len(sample), batch), desc=args.prior):
-        chunk = sample.iloc[start : start + batch]
+    # StreetCLIP and PLONK share one image encoder; reuse its cached outputs.
+    encoder = getattr(prior, "encoder", None)
+    cache_file = CACHE / f"streetclip_{Path(args.sample).stem}.npz"
+    cache_at_start = encoder is not None and cache_file.exists()
+    if cache_at_start:
+        print(f"loaded {encoder.load_cache(cache_file)} cached StreetCLIP encodings")
+    takes_keys = "keys" in inspect.signature(prior.predict).parameters
+
+    out_dir = ROOT / "results"
+    out_dir.mkdir(exist_ok=True)
+    suffix = f"_limit{args.limit}" if args.limit else ""
+    final_csv = out_dir / f"{args.prior}{suffix}_predictions.csv"
+    partial_csv = out_dir / f"{args.prior}{suffix}_predictions.partial.csv"
+
+    # Resume: keep earlier rows and skip images already done.
+    rows, infer_s, done_before = [], 0.0, 0
+    if partial_csv.exists():
+        rows = pd.read_csv(partial_csv, dtype={"id": str}).to_dict("records")
+        done_before = len(rows)
+        print(f"resuming: {done_before} images already done")
+    done = {r["id"] for r in rows}
+    todo = sample[~sample["id"].isin(done)]
+
+    def checkpoint() -> None:
+        pd.DataFrame(rows).to_csv(partial_csv, index=False, float_format="%.5f")
+        if encoder is not None and not args.limit:
+            CACHE.mkdir(parents=True, exist_ok=True)
+            encoder.save_cache(cache_file)
+
+    bs = args.batch_size or getattr(prior, "batch_size", 16)
+    for n_batch, start in enumerate(tqdm(range(0, len(todo), bs), desc=args.prior), start=1):
+        chunk = todo.iloc[start : start + bs]
         images = []
         for p in chunk["path"]:
             with Image.open(OSV / p) as im:
                 images.append(im.convert("RGB"))
         t = time.perf_counter()
-        outs = prior.predict(images)
+        outs = prior.predict(images, keys=list(chunk["id"])) if takes_keys else prior.predict(images)
         infer_s += time.perf_counter() - t
         for (_, r), o in zip(chunk.iterrows(), outs):
             lat, lon = o.top
             rows.append({"id": r["id"], "country": r["country"], "true_lat": r["latitude"], "true_lon": r["longitude"],
                          "pred_lat": lat, "pred_lon": lon, "top_weight": float(o.weights.max())})
+        if n_batch % args.save_every == 0:
+            checkpoint()
 
-    pred = pd.DataFrame(rows)
-    pred["dist_km"] = haversine_km(pred.true_lat, pred.true_lon, pred.pred_lat, pred.pred_lon)
-    pred["geoscore"] = geoscore(pred.dist_km)
-
-    metrics = summarize(pred["dist_km"])
-    # Per-country GeoScore, averaged over countries, so the balanced sample is read fairly.
-    metrics["geoscore_country_avg"] = float(pred.groupby("country")["geoscore"].mean().mean())
-    metrics.update({
+    checkpoint()
+    order = {k: i for i, k in enumerate(sample["id"])}
+    pd.DataFrame(rows).sort_values("id", key=lambda c: c.map(order)).to_csv(final_csv, index=False, float_format="%.5f")
+    partial_csv.unlink()
+    run = {
         "prior": args.prior,
         "sample": args.sample,
+        "n": len(rows),
         "load_seconds": round(load_s, 1),
-        "seconds_per_image": round(infer_s / len(pred), 3),
+        "seconds_per_image": round(infer_s / max(1, len(rows) - done_before), 3),
+        "note": "seconds_per_image excludes image encoding that was served from the shared cache"
+        if cache_at_start else "",
         "device": "cuda" if torch.cuda.is_available() else "cpu",
         "machine": platform.machine(),
         "python": platform.python_version(),
         "torch": torch.__version__,
-    })
-
-    out_dir = ROOT / "results"
-    out_dir.mkdir(exist_ok=True)
-    suffix = f"_limit{args.limit}" if args.limit else ""
-    pred.to_csv(out_dir / f"{args.prior}{suffix}_predictions.csv", index=False, float_format="%.5f")
-    (out_dir / f"{args.prior}{suffix}_metrics.json").write_text(json.dumps(metrics, indent=2))
-    print(json.dumps(metrics, indent=2))
+    }
+    (out_dir / f"{args.prior}{suffix}_run.json").write_text(json.dumps(run, indent=2))
+    print(json.dumps(run, indent=2))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,12 @@
+{
+  "prior": "geoclip",
+  "sample": "eval/osv5m_sample_2000.csv",
+  "n": 2000,
+  "load_seconds": 26.8,
+  "seconds_per_image": 1.71,
+  "device": "cpu",
+  "machine": "ARM64",
+  "python": "3.13.13",
+  "torch": "2.15.0+cpu",
+  "note": ""
+}

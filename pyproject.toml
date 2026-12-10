@@ -12,6 +12,18 @@ dependencies = [
     "huggingface_hub",
     "torch",
     "geoclip",
+    "scipy",
+    "pycountry",
+]
+
+[project.optional-dependencies]
+# The other open image priors compared in Phase 1.
+priors = [
+    "diff-plonk",   # PLONK (MIT)
+    "hydra-core",   # OSV-5M baseline (MIT), code cloned by scripts/fetch_osv5m_baseline.py
+    "omegaconf",
+    "peft",
+    "requests",
 ]
 
 [dependency-groups]
@@ -30,6 +42,10 @@ packages = ["src/astrolabe"]
 # x64 machines still get it.
 override-dependencies = [
     "torchvision ; sys_platform != 'win32' or platform_machine != 'ARM64'",
+    # diff-plonk pins scipy==1.13.1 (no Python 3.13 wheels) and lists "geos",
+    # an unrelated map-server package its code never imports.
+    "scipy>=1.13.1",
+    "geos ; sys_platform == 'never'",
 ]
 
 # PyTorch's CPU index has native win_arm64 wheels for Python 3.11-3.13.
