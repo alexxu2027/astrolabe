@@ -83,7 +83,8 @@ def main() -> None:
                 weights.append(np.full(len(o.weights), 1.0 / len(o.weights)) if equal else o.weights)
         suffix = f"_limit{args.limit}" if args.limit else ""
         path = OUT / f"{name}{suffix}.npz"
-        np.savez_compressed(path, ids=sample["id"].to_numpy(dtype=str),  # plain strings, loadable without pickle lats=np.stack(lats), lons=np.stack(lons),
+        # ids as plain strings, so the file loads without pickle
+        np.savez_compressed(path, ids=sample["id"].to_numpy(dtype=str), lats=np.stack(lats), lons=np.stack(lons),
                             weights=np.stack(weights))
         print(f"{name}: {len(sample)} images, {len(lats[0])} candidates each, "
               f"{time.perf_counter() - t0:.0f} s -> {path.relative_to(ROOT)}")

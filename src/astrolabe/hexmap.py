@@ -128,23 +128,35 @@ def from_points(lats, lons, weights, res: int = 3, bandwidth_km: float = 100.0,
     spacing_km = np.sqrt(3) * h3.average_hexagon_edge_length(res, unit="km")
     k = int(np.ceil(3 * bandwidth_km / spacing_km)) + 1
 
-    own = [h3.latlng_to_cell(a, b, res) for a, b in zip(lats, lons)]
-    near: set[str] = set()
-    for c in set(own):
-        near.update(h3.grid_disk(c, k))
-    cells = np.array(sorted(near))
-    centers = np.array([_center(c) for c in cells])
+    own = np.array([h3.latlng_to_cell(a, b, res) for a, b in zip(lats, lons)])
+    uniq, inv = np.unique(own, return_inverse=True)
+    xyz = _unit_xyz(lats, lons)
+    out_cells, out_mass = [], []
+    # One block per occupied cell keeps memory small: the points in that cell
+    # against the disk of cells around it.
+    for j, c in enumerate(uniq):
+        idx = np.flatnonzero(inv == j)
+        disk, disk_xyz, self_col = _disk(str(c), k)
+        d_km = EARTH_RADIUS_KM * np.arccos(np.clip(xyz[idx] @ disk_xyz.T, -1.0, 1.0))
+        kern = np.where(d_km <= 3 * bandwidth_km, np.exp(-0.5 * (d_km / bandwidth_km) ** 2), 0.0)
+        kern[:, self_col] += 1e-12  # a point always counts for its own cell, even with a tiny bandwidth
+        kern /= kern.sum(axis=1, keepdims=True)
+        out_cells.append(disk)
+        out_mass.append(w[idx] @ kern)
 
-    cos_d = np.clip(_unit_xyz(lats, lons) @ _unit_xyz(centers[:, 0], centers[:, 1]).T, -1.0, 1.0)
-    d_km = EARTH_RADIUS_KM * np.arccos(cos_d)  # (points, cells)
-    kern = np.where(d_km <= 3 * bandwidth_km, np.exp(-0.5 * (d_km / bandwidth_km) ** 2), 0.0)
-    # A point always counts for its own cell, even if the bandwidth is tiny.
-    col = {c: i for i, c in enumerate(cells)}
-    kern[np.arange(len(own)), [col[c] for c in own]] += 1e-12
-    kern /= kern.sum(axis=1, keepdims=True)
-
-    probs = (1.0 - background) * (w @ kern)
-    keep = probs > 0
+    cells, where = np.unique(np.concatenate(out_cells), return_inverse=True)
+    probs = np.zeros(len(cells))
+    np.add.at(probs, where, np.concatenate(out_mass))
+    probs *= 1.0 - background
+    keep = probs > 1e-15
     cells, probs = cells[keep], probs[keep]
     order = np.argsort(-probs, kind="stable")
     return HexMap(res=res, cells=cells[order], probs=probs[order], background=background)
+
+
+@lru_cache(maxsize=4096)
+def _disk(cell: str, k: int) -> tuple[np.ndarray, np.ndarray, int]:
+    """Cells within k steps of `cell`, their unit vectors, and the column of `cell` itself."""
+    disk = np.array(sorted(h3.grid_disk(cell, k)))
+    centers = np.array([_center(c) for c in disk])
+    return disk, _unit_xyz(centers[:, 0], centers[:, 1]), int(np.flatnonzero(disk == cell)[0])
