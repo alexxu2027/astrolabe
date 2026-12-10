@@ -17,6 +17,7 @@ dependencies = [
     "geoclip",
     "scipy",
     "pycountry",
+    "h3>=4.5.1",
 ]
 
 [project.optional-dependencies]
