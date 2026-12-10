@@ -1,6 +1,6 @@
 # Prior comparison
 
-Sample: `eval/osv5m_sample_2000.csv` (2,000 street-level images, balanced across countries). Higher is better except the median miss. Seconds per image are on the machine shown.
+Sample: OSV-5M street photos (2,000, balanced by country). Higher is better except the median miss. Seconds per image are on the machine shown.
 
 | Model | Right country | Within 1 km | 25 km | 200 km | 750 km | 2,500 km | Median miss | GeoScore | s / image |
 |---|---|---|---|---|---|---|---|---|---|

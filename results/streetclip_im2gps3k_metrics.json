@@ -1,0 +1,23 @@
+{
+  "n": 2997,
+  "within_1km": 0.0,
+  "within_25km": 0.02569235902569236,
+  "within_200km": 0.13613613613613615,
+  "within_750km": 0.41808475141808477,
+  "within_2500km": 0.7754421087754421,
+  "median_km": 1148.5102797197364,
+  "mean_km": 2750.208239738406,
+  "geoscore": 2387.831669083231,
+  "country_accuracy": 0.5198531865198532,
+  "country_accuracy_country_avg": 0.42021337984511004,
+  "geoscore_country_avg": 2848.526954031251,
+  "prior": "streetclip",
+  "dataset": "im2gps3k",
+  "load_seconds": 6.2,
+  "seconds_per_image": 0.0,
+  "note": "seconds_per_image excludes image encoding that was served from the shared cache",
+  "device": "cuda",
+  "machine": "AMD64",
+  "python": "3.13.18",
+  "torch": "2.15.0+cu132"
+}

@@ -4,6 +4,8 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
+**Phase 3 is in progress on branch `phase3-wip`.** Step 3a is done: a second test set of everyday Flickr photos (Im2GPS3k) and all five image models run on it. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
 **Phase 1 is done and merged into `main`.** All four image models have been run on the same 2,000 photos. PLONK is the default (Alex confirmed 2026-12-10).
@@ -147,12 +149,50 @@ uv run python scripts/score_maps.py           # ~5 min, 10 worker processes
 uv run python scripts/make_site.py            # then open site/index.html
 ```
 
-## Next: Phase 3
+## Phase 3: clues and fusion, on road photos and everyday photos (in progress, `phase3-wip`)
 
-Text clues (OCR, script, language) and fusion with per-clue explanations, using the weighted log-pool over these maps. StreetCLIP's country probabilities are a ready-made first clue.
+### Decisions (Alex, 2026-12-10)
+
+- **Not just a GeoGuessr engine.** The end product must handle photos people take (travel shots, shop fronts, plazas), not only road photos. Every result is reported on both test sets; road-only clues (drive side, road lines, bollards) stay in Phase 4 and are not the centrepiece.
+- **Second test set: Flickr first**, i.e. Im2GPS3k. Alex's own phone photos may be added later as a real-world check (kept local, never committed).
+- **Faces: blur first.** Faces are blurred before any model sees a photo; uploads still get city-level answers only and nothing is stored. (Replaces "reject photos with faces".) Not built yet; planned with the upload work, and its cost on accuracy will be measured.
+- **Photos with too little to go on** (indoor, close-ups): say so instead of forcing a guess, using the map's calibration.
+
+### The plan
+
+- 3a. Everyday-photo test set, and every model on it. **Done.**
+- 3b. Country layer from Natural Earth borders (public domain) and a land-only background for the maps; relabel Im2GPS3k countries with real borders.
+- 3c. Fusion engine (weighted log-pool, weights tuned on half and scored on the other half), first with PLONK (both checkpoints), the OSV-5M baseline and StreetCLIP's country guesses; per-source explanation of every answer.
+- 3d. Text clues: OCR, writing system, language, web endings and phone codes, place names (GeoNames). Measure how often each fires on each test set.
+- 3e. A "why" line per photo on the page. Pages stays off.
+
+### 3a results: Im2GPS3k (2,997 everyday Flickr photos)
+
+| Model | Right country | Within 1 km | 25 km | 200 km | 750 km | 2,500 km | Median miss | GeoScore |
+|---|---|---|---|---|---|---|---|---|
+| GeoCLIP | 65.2% | **13.2%** | 32.2% | 48.1% | 66.6% | **82.3%** | 241 km | 3,406 |
+| PLONK (OSV-5M, road) | 56.4% | 0.2% | 14.3% | 38.5% | 57.9% | 77.8% | 450 km | 3,022 |
+| **PLONK (YFCC, Flickr)** | **66.5%** | 5.8% | **36.5%** | **52.5%** | **67.5%** | 81.9% | **153 km** | **3,471** |
+| StreetCLIP (country centres) | 52.0% | 0.0% | 2.6% | 13.6% | 41.8% | 77.5% | 1,149 km | 2,388 |
+| OSV-5M baseline | 41.9% | 0.7% | 13.4% | 25.5% | 43.2% | 65.4% | 1,104 km | 2,394 |
+
+Full table: `results/comparison_im2gps3k.md`. In words:
+
+- **The road-trained models fall apart on everyday photos.** The PLONK road model's median miss triples (155 km on road photos, 450 km here); the OSV-5M baseline goes from 174 km to 1,104 km.
+- **The Flickr-trained models win here:** PLONK's Flickr checkpoint has the best median miss (153 km) and GeoScore; GeoCLIP is far better at exact spots (13% within 1 km, mostly famous landmarks), which PLONK's random draws blur.
+- So there is no single default model: the road PLONK wins on road photos, the Flickr models win on everyday photos. That is exactly what fusion (3c) should handle, by weighting each model per photo rather than picking one.
+- Sanity check: GeoCLIP's paper reports 14.1 / 34.5 / 50.7 / 69.7 / 83.8% on Im2GPS3k at the five distances; we get 13.2 / 32.2 / 48.1 / 66.6 / 82.3%. Close enough to trust the photos, coordinates and pipeline. The small gap is likely the paper using extra tricks (e.g. a larger GPS gallery); not investigated.
+- Caveats: Im2GPS3k is held out from GeoCLIP's MP-16 training set by design, but near-duplicate photos of landmarks are known to exist across Flickr sets, which may flatter the Flickr-trained models a bit. "Right country" here uses the nearest-OSV-image country rule, which can be wrong near borders; 3b replaces it.
+
+### 3a: what was built
+
+- `scripts/fetch_im2gps3k.py` downloads Im2GPS3k from Hugging Face mirrors into `data/im2gps3k/` (gitignored). The original hosts are gone: TIBHannover/GeoEstimation removed its files (reportedly an ethics decision). The photos keep their Flickr owners' licenses, so they are for local evaluation only: **never commit them or show them on the page**. The per-photo prediction files for this set are gitignored too (they carry Flickr photo and owner ids); only the summary metrics are committed.
+- `src/astrolabe/datasets.py`: the two test sets in one place. `run_prior.py` and `score.py` take `--dataset {osv5m,im2gps3k}`; OSV-5M file names are unchanged (re-scoring OSV-5M gives identical numbers).
+- `PlonkPrior(checkpoint="yfcc")` (`plonk_yfcc`): PLONK's Flickr checkpoint. It reads DINOv2 image features. PLONK's own pipeline gets DINOv2 through torch.hub, which runs code downloaded from GitHub and needs torchvision (none on the laptop). We load the same weights from Hugging Face instead (`encoders.DinoV2Encoder`). `scripts/check_dinov2.py` downloads Meta's official weights file, opens it as data only, and confirms the Hugging Face weights are **identical** tensor for tensor; the preprocessing was matched by reading PLONK's code and is covered by tests. (A first version of the check ran PLONK's torch.hub path; the permission system blocked it because it executes downloaded code, so it was rewritten this way.) The 1.1 GB official weights file is in `data/cache/` and can be deleted.
+- 4 new tests (28 total).
 
 ## Open questions for Alex
 
-- None right now. Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them.
+- None right now. Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
 
 Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.

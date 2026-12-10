@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 data/
 *.zip
+results/*_im2gps3k*_predictions.csv

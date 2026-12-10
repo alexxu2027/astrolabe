@@ -1,0 +1,23 @@
+{
+  "n": 2997,
+  "within_1km": 0.002002002002002002,
+  "within_25km": 0.14347681014347682,
+  "within_200km": 0.3850517183850517,
+  "within_750km": 0.5789122455789123,
+  "within_2500km": 0.7784451117784451,
+  "median_km": 449.55771902364336,
+  "mean_km": 2225.762732001574,
+  "geoscore": 3021.5352688618677,
+  "country_accuracy": 0.5638972305638972,
+  "country_accuracy_country_avg": 0.2901096886887656,
+  "geoscore_country_avg": 2541.3221807649493,
+  "prior": "plonk",
+  "dataset": "im2gps3k",
+  "load_seconds": 6.1,
+  "seconds_per_image": 0.132,
+  "note": "",
+  "device": "cuda",
+  "machine": "AMD64",
+  "python": "3.13.18",
+  "torch": "2.15.0+cu132"
+}

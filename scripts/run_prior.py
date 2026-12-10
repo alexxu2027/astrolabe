@@ -4,7 +4,8 @@ Writes results/<prior>_predictions.csv (truth and top guess per image) and
 results/<prior>_run.json (timing and machine info). Then run scripts/score.py
 to compute metrics for every prior and the comparison table.
 
-Usage: uv run python scripts/run_prior.py --prior {geoclip,plonk,streetclip,osv5m_baseline} [--limit N]
+Usage: uv run python scripts/run_prior.py --prior {geoclip,plonk,plonk_yfcc,streetclip,osv5m_baseline}
+           [--dataset {osv5m,im2gps3k}] [--limit N]
 """
 
 import argparse
@@ -22,7 +23,7 @@ from tqdm import tqdm
 ROOT = Path(__file__).resolve().parents[1]
 OSV = ROOT / "data" / "osv5m"
 CACHE = ROOT / "data" / "cache"
-PRIORS = ["geoclip", "plonk", "streetclip", "osv5m_baseline"]
+PRIORS = ["geoclip", "plonk", "plonk_yfcc", "streetclip", "osv5m_baseline"]
 
 
 def load_prior(name: str, sample_ids):
@@ -32,6 +33,9 @@ def load_prior(name: str, sample_ids):
     if name == "plonk":
         from astrolabe.priors.plonk_prior import PlonkPrior
         return PlonkPrior()
+    if name == "plonk_yfcc":
+        from astrolabe.priors.plonk_prior import PlonkPrior
+        return PlonkPrior(checkpoint="yfcc")
     if name == "streetclip":
         from astrolabe.countries import CountryLookup
         from astrolabe.priors.streetclip_prior import StreetCLIPPrior
@@ -45,13 +49,15 @@ def load_prior(name: str, sample_ids):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--prior", required=True, choices=PRIORS)
-    ap.add_argument("--sample", default="eval/osv5m_sample_2000.csv")
+    ap.add_argument("--dataset", default="osv5m", choices=["osv5m", "im2gps3k"])
     ap.add_argument("--limit", type=int, default=None, help="only the first N images (smoke test)")
     ap.add_argument("--batch-size", type=int, default=None, help="images per batch (lower uses less memory)")
     ap.add_argument("--save-every", type=int, default=5, help="save progress every N batches")
     args = ap.parse_args()
 
-    sample = pd.read_csv(ROOT / args.sample, dtype={"id": str})
+    from astrolabe.datasets import get
+    ds = get(args.dataset)
+    sample = pd.read_csv(ds.sample, dtype={"id": str})
     if args.limit:
         sample = sample.head(args.limit)
 
@@ -59,17 +65,18 @@ def main() -> None:
     prior = load_prior(args.prior, sample["id"])
     load_s = time.perf_counter() - t0
 
-    # StreetCLIP and PLONK share one image encoder; reuse its cached outputs.
+    # Priors that share an image encoder reuse its cached outputs.
     encoder = getattr(prior, "encoder", None)
-    cache_file = CACHE / f"streetclip_{Path(args.sample).stem}.npz"
+    enc_name = type(encoder).__name__.removesuffix("Encoder").lower() if encoder is not None else ""
+    cache_file = CACHE / f"{enc_name}_{ds.sample.stem}.npz"
     cache_at_start = encoder is not None and cache_file.exists()
     if cache_at_start:
-        print(f"loaded {encoder.load_cache(cache_file)} cached StreetCLIP encodings")
+        print(f"loaded {encoder.load_cache(cache_file)} cached {enc_name} encodings")
     takes_keys = "keys" in inspect.signature(prior.predict).parameters
 
     out_dir = ROOT / "results"
     out_dir.mkdir(exist_ok=True)
-    suffix = f"_limit{args.limit}" if args.limit else ""
+    suffix = ds.tag + (f"_limit{args.limit}" if args.limit else "")
     final_csv = out_dir / f"{args.prior}{suffix}_predictions.csv"
     partial_csv = out_dir / f"{args.prior}{suffix}_predictions.partial.csv"
 
@@ -93,7 +100,7 @@ def main() -> None:
         chunk = todo.iloc[start : start + bs]
         images = []
         for p in chunk["path"]:
-            with Image.open(OSV / p) as im:
+            with Image.open(ds.images / p) as im:
                 images.append(im.convert("RGB"))
         t = time.perf_counter()
         outs = prior.predict(images, keys=list(chunk["id"])) if takes_keys else prior.predict(images)
@@ -111,7 +118,7 @@ def main() -> None:
     partial_csv.unlink()
     run = {
         "prior": args.prior,
-        "sample": args.sample,
+        "dataset": ds.name,
         "n": len(rows),
         "load_seconds": round(load_s, 1),
         "seconds_per_image": round(infer_s / max(1, len(rows) - done_before), 3),

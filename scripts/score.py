@@ -1,11 +1,12 @@
 """Score every prior's saved guesses and write the comparison table.
 
-For each results/<prior>_predictions.csv: distances, threshold shares, median
-miss, GeoScore, and country accuracy (the guess's country from CountryLookup,
-compared with the true OSV-5M country). Writes results/<prior>_metrics.json
-and results/comparison.md.
+For each results/<prior><tag>_predictions.csv: distances, threshold shares,
+median miss, GeoScore, and country accuracy (the guess's country from
+CountryLookup, compared with the sample's country). Writes
+results/<prior><tag>_metrics.json and results/comparison<tag>.md, where the
+tag is "" for OSV-5M and "_im2gps3k" for Im2GPS3k (see astrolabe.datasets).
 
-Usage: uv run python scripts/score.py [--sample eval/osv5m_sample_2000.csv]
+Usage: uv run python scripts/score.py [--dataset {osv5m,im2gps3k}]
 """
 
 import argparse
@@ -19,9 +20,9 @@ from astrolabe.geo import geoscore, haversine_km, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-ORDER = ["geoclip", "plonk", "streetclip", "osv5m_baseline"]
-LABELS = {"geoclip": "GeoCLIP", "plonk": "PLONK (OSV-5M)", "streetclip": "StreetCLIP (zero-shot countries)",
-          "osv5m_baseline": "OSV-5M baseline"}
+ORDER = ["geoclip", "plonk", "plonk_yfcc", "streetclip", "osv5m_baseline"]
+LABELS = {"geoclip": "GeoCLIP", "plonk": "PLONK (OSV-5M)", "plonk_yfcc": "PLONK (YFCC)",
+          "streetclip": "StreetCLIP (zero-shot countries)", "osv5m_baseline": "OSV-5M baseline"}
 
 
 def score_one(pred: pd.DataFrame, lookup: CountryLookup) -> tuple[pd.DataFrame, dict]:
@@ -45,29 +46,31 @@ def pct(x: float) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sample", default="eval/osv5m_sample_2000.csv")
+    ap.add_argument("--dataset", default="osv5m", choices=["osv5m", "im2gps3k"])
     args = ap.parse_args()
 
-    sample_ids = pd.read_csv(ROOT / args.sample, dtype={"id": str})["id"]
+    from astrolabe.datasets import get
+    ds = get(args.dataset)
+    sample_ids = pd.read_csv(ds.sample, dtype={"id": str})["id"]
     lookup = CountryLookup(ROOT / "data" / "osv5m" / "test.csv", exclude_ids=sample_ids)
 
     table = []
     for name in ORDER:
-        f = RESULTS / f"{name}_predictions.csv"
+        f = RESULTS / f"{name}{ds.tag}_predictions.csv"
         if not f.exists():
             continue
         pred, m = score_one(pd.read_csv(f, dtype={"id": str}), lookup)
         pred.to_csv(f, index=False, float_format="%.5f")
-        run_f = RESULTS / f"{name}_run.json"
+        run_f = RESULTS / f"{name}{ds.tag}_run.json"
         if run_f.exists():
             m.update(json.loads(run_f.read_text()))
-        (RESULTS / f"{name}_metrics.json").write_text(json.dumps(m, indent=2))
+        (RESULTS / f"{name}{ds.tag}_metrics.json").write_text(json.dumps(m, indent=2), encoding="utf-8")
         table.append((name, m))
 
     lines = [
         "# Prior comparison",
         "",
-        f"Sample: `{args.sample}` ({table[0][1]['n']:,} street-level images, balanced across countries). "
+        f"Sample: {ds.label}. "
         "Higher is better except the median miss. Seconds per image are on the machine shown.",
         "",
         "| Model | Right country | Within 1 km | 25 km | 200 km | 750 km | 2,500 km | Median miss | GeoScore | s / image |",
@@ -79,7 +82,7 @@ def main() -> None:
             f"{pct(m['within_200km'])} | {pct(m['within_750km'])} | {pct(m['within_2500km'])} | "
             f"{m['median_km']:,.0f} km | {m['geoscore']:,.0f} | {m.get('seconds_per_image', float('nan')):.2f} |"
         )
-    (RESULTS / "comparison.md").write_text("\n".join(lines) + "\n")
+    (RESULTS / f"comparison{ds.tag}.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(lines))
 
 

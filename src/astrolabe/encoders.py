@@ -74,3 +74,74 @@ class StreetCLIPEncoder:
         for k, c, p in zip(d["keys"], d["cls"], d["proj"]):
             self.cache[str(k)] = (c, p)
         return len(d["keys"])
+
+
+DINOV2_ID = "facebook/dinov2-with-registers-large"  # Apache-2.0
+_IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+_IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+
+def dinov2_preprocess(im: Image.Image, size: int = 336) -> np.ndarray:
+    """PLONK's DINOv2 preprocessing, done with PIL instead of torchvision.
+
+    Largest centred square crop (torchvision's rounding), bicubic resize to
+    336, scale to [0, 1], ImageNet mean/std. Returns (3, size, size) float32.
+    """
+    im = im.convert("RGB")
+    w, h = im.size
+    s = min(w, h)
+    left, top = int(round((w - s) / 2.0)), int(round((h - s) / 2.0))
+    im = im.crop((left, top, left + s, top + s)).resize((size, size), Image.BICUBIC)
+    x = (np.asarray(im, dtype=np.float32) / 255.0 - _IMAGENET_MEAN) / _IMAGENET_STD
+    return x.transpose(2, 0, 1)
+
+
+class DinoV2Encoder:
+    """DINOv2 ViT-L/14 with registers: the image encoder PLONK's YFCC checkpoint was trained on.
+
+    PLONK's own pipeline loads it with torch.hub, which downloads and runs code
+    from GitHub at the branch head and needs torchvision (none on Windows ARM).
+    The same weights load from Hugging Face through transformers instead; the
+    output used is the layer-normed CLS token, as torch.hub's forward returns.
+    scripts/check_dinov2.py compares the two on real images.
+    """
+
+    _shared: "DinoV2Encoder | None" = None
+
+    @classmethod
+    def shared(cls, device: str | None = None) -> "DinoV2Encoder":
+        if cls._shared is None:
+            cls._shared = cls(device)
+        return cls._shared
+
+    def __init__(self, device: str | None = None):
+        from transformers import AutoModel
+
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.model = AutoModel.from_pretrained(DINOV2_ID).to(self.device).eval()
+        self.cache: dict[str, np.ndarray] = {}
+
+    @torch.no_grad()
+    def _run(self, images: Sequence[Image.Image]) -> np.ndarray:
+        x = torch.from_numpy(np.stack([dinov2_preprocess(im) for im in images])).to(self.device)
+        return self.model(pixel_values=x).pooler_output.cpu().numpy()
+
+    def encode(self, images: Sequence[Image.Image], keys: Sequence[str] | None = None) -> np.ndarray:
+        if keys is None:
+            return self._run(images)
+        missing = [i for i, k in enumerate(keys) if k not in self.cache]
+        if missing:
+            out = self._run([images[i] for i in missing])
+            for j, i in enumerate(missing):
+                self.cache[keys[i]] = out[j]
+        return np.stack([self.cache[k] for k in keys])
+
+    def save_cache(self, path: Path) -> None:
+        keys = list(self.cache)
+        np.savez_compressed(path, keys=np.array(keys, dtype=str), cls=np.stack([self.cache[k] for k in keys]))
+
+    def load_cache(self, path: Path) -> int:
+        d = np.load(path)
+        for k, c in zip(d["keys"], d["cls"]):
+            self.cache[str(k)] = c
+        return len(d["keys"])

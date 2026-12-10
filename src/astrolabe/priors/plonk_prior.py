@@ -1,12 +1,16 @@
-"""PLONK (Dufour et al., CVPR 2025; MIT), the OSV-5M street-view checkpoint.
+"""PLONK (Dufour et al., CVPR 2025; MIT), two of its checkpoints.
+
+  plonk       PLONK_OSV_5M, trained on street-view photos; conditions on
+              StreetCLIP's vision CLS token (shared with the StreetCLIP prior).
+  plonk_yfcc  PLONK_YFCC, trained on Flickr photos (YFCC); conditions on
+              DINOv2 ViT-L/14 with registers (see encoders.DinoV2Encoder).
 
 PLONK is a generative model. Given an image, it draws many candidate places
 from its learned distribution. We draw `n_samples` per image and weight each
 by how crowded its neighbourhood is (a kernel density estimate on the sphere).
 The point guess is the densest sample, which is an estimate of the mode.
 
-The checkpoint conditions on StreetCLIP's vision CLS token, so it shares the
-StreetCLIP encoder (and its cache) instead of loading a second copy.
+Each encoder is shared and cached, so images are encoded once.
 """
 
 from __future__ import annotations
@@ -19,10 +23,13 @@ import torch
 from PIL import Image
 
 from ..compat import allow_torchvision_import
-from ..encoders import StreetCLIPEncoder
+from ..encoders import DinoV2Encoder, StreetCLIPEncoder
 from .base import PriorOutput
 
-CHECKPOINT = "nicolas-dufour/PLONK_OSV_5M"
+CHECKPOINTS = {
+    "osv5m": ("plonk", "nicolas-dufour/PLONK_OSV_5M"),
+    "yfcc": ("plonk_yfcc", "nicolas-dufour/PLONK_YFCC"),
+}
 
 
 def _density_weights(lats: np.ndarray, lons: np.ndarray, bandwidth_km: float) -> np.ndarray:
@@ -35,18 +42,18 @@ def _density_weights(lats: np.ndarray, lons: np.ndarray, bandwidth_km: float) ->
 
 
 class PlonkPrior:
-    name = "plonk"
     batch_size = 16
 
-    def __init__(self, n_samples: int = 64, bandwidth_km: float = 100.0, cfg: float = 0.0,
-                 num_steps: int = 32, seed: int = 0):
+    def __init__(self, checkpoint: str = "osv5m", n_samples: int = 64, bandwidth_km: float = 100.0,
+                 cfg: float = 0.0, num_steps: int = 32, seed: int = 0):
         allow_torchvision_import()
         import plonk.pipe as pp
 
-        self.encoder = StreetCLIPEncoder.shared()
-        # The pipeline would load its own StreetCLIP copy; we supply embeddings instead.
+        self.name, repo = CHECKPOINTS[checkpoint]
+        self.encoder = StreetCLIPEncoder.shared() if checkpoint == "osv5m" else DinoV2Encoder.shared()
+        # The pipeline would load its own encoder; we supply embeddings instead.
         with mock.patch.object(pp, "load_prepocessing", lambda **_: None):
-            self.pipe = pp.PlonkPipeline(CHECKPOINT, device=self.encoder.device)
+            self.pipe = pp.PlonkPipeline(repo, device=self.encoder.device)
         self.n_samples = n_samples
         self.bandwidth_km = bandwidth_km
         self.cfg = cfg
@@ -55,7 +62,8 @@ class PlonkPrior:
 
     @torch.no_grad()
     def predict(self, images: Sequence[Image.Image], keys: Sequence[str] | None = None) -> list[PriorOutput]:
-        cls_tokens, _ = self.encoder.encode(images, keys)
+        enc = self.encoder.encode(images, keys)
+        cls_tokens = enc[0] if isinstance(enc, tuple) else enc  # StreetCLIP returns (cls, embeds)
         emb = torch.from_numpy(cls_tokens).to(self.encoder.device)
         n, s = emb.shape[0], self.n_samples
         batch = {
