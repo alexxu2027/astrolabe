@@ -37,13 +37,17 @@ class StreetCLIPPrior:
         self.text = text / np.linalg.norm(text, axis=1, keepdims=True)
         self.temperature = temperature  # CLIP's usual logit scale
 
-    def predict(self, images: Sequence[Image.Image], keys: Sequence[str] | None = None) -> list[PriorOutput]:
-        _, emb = self.encoder.encode(images, keys)
-        emb = emb / np.linalg.norm(emb, axis=1, keepdims=True)
+    def country_probs(self, embeds: np.ndarray) -> np.ndarray:
+        """(n_images, n_countries) softmax probabilities, columns in the order of self.codes."""
+        emb = embeds / np.linalg.norm(embeds, axis=1, keepdims=True)
         logits = self.temperature * emb @ self.text.T
         logits -= logits.max(axis=1, keepdims=True)
         probs = np.exp(logits)
-        probs /= probs.sum(axis=1, keepdims=True)
+        return probs / probs.sum(axis=1, keepdims=True)
+
+    def predict(self, images: Sequence[Image.Image], keys: Sequence[str] | None = None) -> list[PriorOutput]:
+        _, emb = self.encoder.encode(images, keys)
+        probs = self.country_probs(emb)
         outs = []
         for p in probs:
             order = np.argsort(-p)

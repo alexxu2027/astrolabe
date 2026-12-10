@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a and 3b are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, and real country borders with a land-only background for the maps. Next is 3c, fusion. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a, 3b and 3c are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, and a fusion engine that combines every model into one explained map. Next: either a road-photo-or-not switch for the fusion weights (worth up to ~40%, see 3c) or 3d, text clues; Alex to choose. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -162,7 +162,7 @@ uv run python scripts/make_site.py            # then open site/index.html
 
 - 3a. Everyday-photo test set, and every model on it. **Done.**
 - 3b. Country layer from Natural Earth borders (public domain) and a land-only background for the maps; relabel Im2GPS3k countries with real borders. **Done.**
-- 3c. Fusion engine (weighted log-pool, weights tuned on half and scored on the other half), first with PLONK (both checkpoints), the OSV-5M baseline and StreetCLIP's country guesses; per-source explanation of every answer.
+- 3c. Fusion engine (weighted log-pool, weights tuned on half and scored on the other half), first with PLONK (both checkpoints), the OSV-5M baseline and StreetCLIP's country guesses; per-source explanation of every answer. **Done.**
 - 3d. Text clues: OCR, writing system, language, web endings and phone codes, place names (GeoNames). Measure how often each fires on each test set.
 - 3e. A "why" line per photo on the page. Pages stays off.
 
@@ -214,6 +214,31 @@ Full table: `results/comparison_im2gps3k.md`. In words:
 - **On everyday photos GeoCLIP makes the best map** (1,296x), even though PLONK's Flickr version has the better single guess (153 vs 241 km median). GeoCLIP's maps are sharp and well calibrated (its 90% region holds the truth 91% of the time).
 - **PLONK's Flickr version is very poor on road photos** (7x; median miss ~3,100 km). Checked it is not a bug: on the 53 European road photos it misses by a median 408 km, but across the country-balanced sample it guesses "United States" for 12% of photos. Flickr is dominated by the US and Europe. It is a specialist for everyday photos, which is what fusion weights are for.
 - Map settings (bandwidth, background) differ by test set for the same model; fusion will need one setting per model across both, or a photo-type signal. Noted for 3c.
+
+### 3c: fusion (done)
+
+- `src/astrolabe/fusion.py`: a weighted log-pool of maps (log p = sum of weight x log p per source, renormalised). Weights are free (not forced to sum to 1), so they also sharpen or flatten the result. Each photo is held compactly as a "stack": one row per cell any source names, plus one row per background tier (land, sea). Tuning maximises the mean log score of the true cell, which is concave in the weights, so the optimum is unique (L-BFGS, weights between 0 and 5). `explain()` splits any answer exactly into one push per source: weight x log(how many times more likely than a blind guess that source rates the cell). `CountryTable` turns a map into country probabilities (border cells split between their countries). StreetCLIP's country guesses become a map by spreading each country's probability over its cells (`country_map`), keeping the top countries up to 99.9% (at most 40).
+- `scripts/fuse.py`: **one system for both kinds of photo**, since the product won't know whether a photo was taken from a road. One map setting per model (the best average of the two sets' tune-half scores from 3b), one set of weights tuned on both tune halves together (each set counting equally); everything reported is from the test halves. Also fits weights per test set (what a perfect road-or-not switch would give) and drops each source in turn. Writes `results/fusion_comparison.md`, `fusion_metrics.json`, `fusion_weights.json`, `fusion_examples.md` (explained answers for 8 OSV-5M road photos; nothing per-photo for Im2GPS3k). About 10 minutes on the desktop with 4 workers.
+- Memory: a first full run was killed for low memory. Cause: indexing a lazily loaded `.npz` per photo kept a full decompressed copy of the array alive for every photo. Fixed by reading each file once; workers also now rebuild and score maps themselves and return only small numbers. Peak use is now modest.
+- 8 new tests (43 total): one source with weight 1 reproduces its map, fused maps sum to 1, the log-pool formula and explanations add up, tuning scores match the full fusion and the gradient is right, country tables.
+
+**Results** (test halves; x blind as before)
+
+| Map | Road photos x blind | Road right country | Everyday x blind | Everyday right country |
+|---|---|---|---|---|
+| Best single model, shared settings | 405 (PLONK road) | 53.6% | 1,109 (GeoCLIP) | 66.6% |
+| Best single model, settings tuned per set (3b) | 414 (PLONK road) | | 1,296 (GeoCLIP) | |
+| **Fused, one system** | **788** | 55.6% | 1,224 | 66.1% |
+| Fused, weights tuned on that set only | 1,109 | 61.4% | 1,716 | 70.1% |
+
+- **Fusion roughly doubles the road-photo score** and edges out GeoCLIP on everyday photos with the same settings. Honest caveat: GeoCLIP with its own everyday-photo settings (1,296, from 3b) still beats the one-system fusion (1,224) on everyday photos.
+- **One-system weights**: PLONK road 0.29, PLONK Flickr 0.33, OSV-5M baseline 0.28, GeoCLIP 0.30, StreetCLIP countries 0.43 (sum 1.6, so it sharpens). Tuned per set they split cleanly: road photos lean on PLONK road, the OSV-5M baseline and StreetCLIP; everyday photos lean on GeoCLIP and PLONK Flickr.
+- **A road-or-not switch is worth a lot**: per-set weights give +41% (road) and +40% (everyday) over one system. That is the biggest available gain, larger than any single source adds (dropping StreetCLIP costs road photos 41%; dropping GeoCLIP costs everyday photos 26%). On road photos the one system would actually do slightly better without GeoCLIP or PLONK Flickr: the price of sharing weights.
+- **StreetCLIP's country guesses earn their place** on road photos as a country clue (185x alone, and the biggest loss when dropped), even though as a point guess in Phase 1 it was weak.
+- **Confidence is usable for abstaining**: when the fused map gives one country at least 80%, it is right 90% of the time on road photos (15% of photos) and 96% on everyday photos (39% of photos). Fairly well calibrated in the middle, slightly overconfident at the top on road photos (95%+ is right 88.5%).
+- Fused 50% / 90% regions hold the truth 55-59% / 89-91% of the time, close to honest.
+- Quirk seen in the examples: country probabilities come from where the hexagons overlap, so a small country agreed on cell by cell can beat a big one most sources name (a Greenland photo came out "Svalbard, 89%"). Worth revisiting when the page shows country answers.
+- Country accuracy here uses real borders for the truth on both sets, so road-photo numbers are not directly comparable with Phase 1's (which used OSV-5M's own labels).
 
 ## Open questions for Alex
 
