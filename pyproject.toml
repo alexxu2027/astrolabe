@@ -31,6 +31,15 @@ priors = [
     "requests",
 ]
 
+# Text clues (Phase 3d).
+clues = [
+    "easyocr",                     # OCR (Apache-2.0)
+    "babel",                       # Unicode CLDR language and script tables (BSD)
+    "phonenumbers",                # phone country codes (Apache-2.0)
+    "lingua-language-detector",    # language of short texts (Apache-2.0)
+    "wordfreq",                    # common-word filter for place names (code MIT, data CC BY-SA 4.0)
+]
+
 [dependency-groups]
 dev = ["pytest"]
 

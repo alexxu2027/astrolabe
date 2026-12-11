@@ -111,3 +111,60 @@ def test_country_map_and_country_probs():
     # With a background, each country also gets its share of it.
     m2 = country_map({"US": 1.0}, cc, background=0.5, base=base)
     assert dict(zip(table.codes, table.probs(m2)))["US"] == pytest.approx(0.5 + 0.5 / num_cells(RES))
+
+
+def test_gate_learns_and_round_trips():
+    from astrolabe.fusion import Gate
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(400, 8))
+    y = (x[:, 0] + 0.3 * rng.normal(size=400) > 0).astype(float)
+    g = Gate.fit(x, y, l2=1.0)
+    assert np.mean((g.prob(x) > 0.5) == (y == 1)) > 0.85
+    g2 = Gate.from_json(g.to_json())
+    assert g2.prob(x[:5]) == pytest.approx(g.prob(x[:5]))
+    one_d = Gate.fit(x[:, :1], y, l2=1e-3, normalize=False)
+    assert one_d.prob(np.array([[3.0]]))[0] > 0.9 > 0.1 > one_d.prob(np.array([[-3.0]]))[0]
+
+
+def test_switch_with_constant_gate_is_the_one_system():
+    from astrolabe.fusion import blend, gated
+    a, b = two_maps(land_base())
+    st = stack([a, b])
+    w_road, w_every = np.array([1.2, 0.1]), np.array([0.2, 0.9])
+    lp = gated(st.logp, 0.3)
+    assert lp @ np.concatenate([w_road, w_every]) == pytest.approx(st.logp @ blend(np.stack([w_road, w_every]), 0.3))
+
+
+def test_clue_that_does_not_fire_changes_nothing():
+    a, b = two_maps(land_base())
+    w = np.array([0.7, 1.3])
+    f2 = fuse(stack([a, b]), w)
+    st3 = stack([a, None, b])
+    f3 = fuse(st3, [w[0], 5.0, w[1]])
+    for lat, lon in [(48.8, 2.3), (-33.9, 151.2), (0.0, -150.0)]:
+        assert f3.prob_at(lat, lon) == pytest.approx(f2.prob_at(lat, lon))
+    assert explain(st3, [w[0], 5.0, w[1]], h3.latlng_to_cell(48.8, 2.3, RES))[1] == 0.0
+
+
+def test_likelihood_map_ignores_country_size():
+    from astrolabe.fusion import likelihood_map
+    paris, lyon, nyc = (h3.latlng_to_cell(*ll, RES) for ll in [(48.8, 2.3), (45.7, 4.8), (40.7, -74.0)])
+    cc = {"FR": {paris, lyon}, "US": {nyc}}
+    m = likelihood_map({"FR": 0.9, "US": 0.3}, cc, background=0.0, base=Base(RES))
+    assert m.prob_of_cell(paris) == pytest.approx(m.prob_of_cell(lyon))
+    assert m.prob_of_cell(paris) == pytest.approx(3 * m.prob_of_cell(nyc))
+    assert m.probs.sum() == pytest.approx(1.0)
+
+
+def test_fusion_model_file_round_trip(tmp_path):
+    import json
+    from astrolabe.fusion import FusionModel, Gate
+    gate = Gate.fit(np.array([[-1.0], [-0.5], [0.5], [1.0]]), np.array([0, 0, 1, 1.0]), l2=1e-3, normalize=False)
+    d = {"sources": ["a", "b"], "settings": {}, "recipes": {"road": [1.0, 0.0], "everyday": [0.0, 2.0]},
+         "gate": gate.to_json(), "switch": "zero-shot", "gate_input": {}}
+    f = tmp_path / "m.json"
+    f.write_text(json.dumps(d))
+    m = FusionModel.load(f)
+    g = m.road_likeness([2.0])[0]
+    assert g > 0.9
+    assert m.weights_for(g) == pytest.approx([g, 2 * (1 - g)])

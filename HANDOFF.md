@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a, 3b and 3c are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, and a fusion engine that combines every model into one explained map. Next: either a road-photo-or-not switch for the fusion weights (worth up to ~40%, see 3c) or 3d, text clues; Alex to choose. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). Next: 3e (a "why" line per photo on the page); see "Open questions" for the OCR decision. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -240,8 +240,63 @@ Full table: `results/comparison_im2gps3k.md`. In words:
 - Quirk seen in the examples: country probabilities come from where the hexagons overlap, so a small country agreed on cell by cell can beat a big one most sources name (a Greenland photo came out "Svalbard, 89%"). Worth revisiting when the page shows country answers.
 - Country accuracy here uses real borders for the truth on both sets, so road-photo numbers are not directly comparable with Phase 1's (which used OSV-5M's own labels).
 
+### Plan for the switch and 3d (Alex said go 2026-12-10: plan, then build both, checking and iterating; both built, results below)
+
+**3c+: a "road photo or not" switch for the fusion weights**
+
+What: a small classifier reads the photo's StreetCLIP embedding (already computed for every photo, and for any future upload, because PLONK road and the StreetCLIP clue need it) and gives a probability g that it looks like a road photo. The fusion weights become a blend: g x road recipe + (1 - g) x everyday recipe. Both recipes are fitted together, which stays a convex problem (the weights are linear in the two recipes), so the fit is still unique.
+
+Edge cases and how each is handled:
+- *Uploads won't split cleanly into two kinds* (a landmark shot from a car window, a city street taken on foot). The switch is a blend, never a hard either-or, and a hard switch is reported only as a comparison.
+- *The classifier could learn the test sets, not the scene.* It is trained to tell OSV-5M from Im2GPS3k, which also differ in cameras, compression and era. Checks: (1) compare with a zero-shot version that uses only two text prompts ("a photo taken from a car on a road" vs "a photo a person took"), which can't learn camera quirks; (2) look by eye at the Im2GPS3k photos it calls road-like and the OSV-5M photos it calls everyday (locally only).
+- *Overconfident switch, over-trusted.* Fitting the recipes on switch outputs the switch has already seen would make it look perfect. So the recipes are fitted on out-of-fold switch outputs (5-fold within the tune half), and the switch is regularised (strength picked by cross-validation).
+- *Unequal set sizes.* Classes are balanced, so the switch starts from 50/50, not from "most photos are everyday".
+- *Honest scoring.* Switch and recipes use the tune halves only; every reported number is from the test halves.
+- *Future headaches.* Everything needed at run time (map settings, both recipes, switch parameters) is saved in one file, `results/fusion_model.json`, with a small loader (`fusion.FusionModel`), so the page and a later upload path use exactly what was scored. The explanation of each answer includes the switch ("looks 85% like a road photo").
+- *Regression check.* With the switch fixed at a constant, results equal the one-system 3c numbers.
+
+**3d: text clues**
+
+What: read text in the photo, and turn it into country (or place) clues that join the fusion as extra sources, each with its own weight in each recipe.
+- OCR: EasyOCR (Apache 2.0, PyTorch, runs on the 3050). Its text finder runs once per photo; its readers are per writing system, so each found text box is read by a set of readers (Latin, Cyrillic, Arabic, Devanagari, Chinese, Japanese, Korean, Thai, and others it supports) and the most confident reading wins. Raw text stays in `data/` (gitignored), never committed: on everyday photos it can include names and phone numbers.
+- Clues: (1) **writing system** from the characters' Unicode blocks (e.g. Thai, Hangul, Georgian); (2) **language** of longer Latin-script text; (3) **web endings** (.de, .com.br) and **phone country codes** (+49); (4) **place names** matched against GeoNames towns (CC BY 4.0).
+- Country tables come from published data, not hand lists: language and script shares per country from Unicode CLDR (via the `babel` package), phone codes from `phonenumbers`, web endings from ISO codes.
+
+Edge cases and how each is handled:
+- *No text, or the clue doesn't fire* (most photos). A clue that doesn't fire is left out of the sum, which is the same as a flat map, so it changes nothing. Tuning sees exactly the same rule.
+- *Clues are likelihoods, not answers.* "Cyrillic" is a map of how likely Cyrillic is in each country (high in Russia, Bulgaria, Serbia, low elsewhere), so the image models' opinion is not counted twice and a weak clue (Latin) does little.
+- *Misleading text:* English and brand names are everywhere (Coca-Cola, "hotel", "parking"); Chinatowns; tourist signs; foreign number plates on trucks. Handled by: Latin script alone is not a clue; language needs enough words and a confident detector; each clue keeps a background share and a tuned weight, so a wrong clue can't veto the right country.
+- *Vanity web endings* (.co, .io, .tv, .me, .ai, .fm and similar) are ignored; .com/.org/.net are not clues.
+- *Place-name false matches* ("Nice", "Split", "Bath", "Mobile", "Victoria", shop names): only capitalised whole words, a minimum length, common words in that language excluded, a population threshold, and a name that fits several places is spread over all of them by population. The match rate and how often it is right are reported, and the clue is dropped if it hurts.
+- *OCR errors:* a minimum reader confidence, and every number is reported against the test half.
+- *Cost:* OCR is the slow part (estimated 1 to 2 s per photo, about 2 hours for both sets), cached to disk once.
+- Report for each clue: how often it fires on each test set, how often its top country is right when it fires, and what the fusion gains with it versus without it.
+
+### 3c+: the road-photo switch (done)
+
+- `fusion.Gate` (a small logistic regression, numpy/scipy only), `fusion.gated` / `blend` (two recipes, still one convex fit), `fusion.FusionModel` (loads `results/fusion_model.json`: sources, map settings, both recipes and the switch, i.e. everything needed at run time, so the page and a future upload path use exactly what was scored). `scripts/fuse.py` fits both switch versions, fits the recipes on out-of-fold switch outputs, and reports learned, zero-shot, hard and per-set-ceiling side by side.
+- **Result: the switch reaches the ceiling.** Road photos 788 -> 1,101 x blind (ceiling 1,109), everyday photos 1,224 -> 1,683 (ceiling 1,716). Right country 55.6% -> 61.9% (road) and 66.1% -> 69.9% (everyday). Best-cell miss 173 -> 117 km (road), 144 -> 92 km (everyday).
+- **The zero-shot switch is used, not the learned one,** although the learned one scores ~1% higher. Checked by eye: the learned switch tells the two test sets apart (99.9%), not road scenes from others. It called a highway shot from a car (in the everyday set) 4% road-like, and road-set photos of a colonnade and a lake road photos. The zero-shot switch (StreetCLIP similarity to 3 road prompts minus 5 everyday prompts, then 2 fitted numbers) got those right, can't learn camera or compression quirks, and real uploads come from neither set. It puts 95.6% of road photos and 96.8% of everyday photos on the right side.
+- Recipes (road / everyday): PLONK road 0.42 / 0.04, PLONK Flickr 0.05 / 0.51, OSV-5M baseline 0.36 / 0.05, GeoCLIP 0.03 / 0.60, StreetCLIP countries 0.68 / 0.21, text writing system 0.16 / 0.23, text language 0.08 / 0. A soft blend beats an all-or-nothing switch slightly (1,101 vs 1,090; 1,683 vs 1,672).
+- Confidence for a "not sure" answer: when the switched map gives one country at least 80%, it is right 92.9% of the time on road photos (19% of photos) and 96.3% on everyday photos (44% of photos).
+- Check: with the switch fixed at 0.5 the fit equals the one-system fit exactly (tune log score -3.6896 both).
+
+### 3d: text clues (done; they rarely fire)
+
+- `scripts/run_ocr.py`: EasyOCR on the GPU, 0.2 s per photo. Its text finder runs once; 12 readers (Latin, Cyrillic, Arabic, Devanagari, Bengali, Thai, simplified and traditional Chinese, Japanese, Korean, Telugu, Kannada) read each box and the most confident reading wins. Output `data/ocr/<set>.jsonl`, local only (text on everyday photos can include names and phone numbers). EasyOCR has no Greek, Hebrew, Georgian, Armenian, Khmer, Lao, Myanmar, Sinhala or Ethiopic; its Tamil model fails to load (size mismatch).
+- `src/astrolabe/textclues.py`: writing system, language (lingua), web endings and phone codes (`phonenumbers`), place names (GeoNames cities15000, `data/geonames/`, downloaded by hand; see the module). Country tables from Unicode CLDR via `babel`. Every clue is a likelihood map (`fusion.likelihood_map`: each cell gets its country's value, not divided by country size); a clue that doesn't fire is a flat map (a zero column in the stack), so it changes nothing.
+- Problems found and fixed while iterating:
+  - Readers invent their own script from noise (other-script digits like ٥ and २, repeats like 川川 and ШШШ, two-letter fragments). The first version's writing-system clue was right on 10 of 61 everyday photos. Now only letters count, readings need 70% confidence and 3 different letters (2 for Han, Hangul and kana), at least one letter that can't pass for Latin, and one script holding two thirds of the evidence. After that it fires on 19 everyday photos and fits the truth on 74%.
+  - Some OSV-5M road photos carry a capture-app watermark naming a Swedish website (Motormännen / Roadroid). It reveals the test set's source, not the place; known capture watermarks are dropped.
+  - Reading the 512 px road photos at double size was 5x slower and found almost nothing extra (tried on 150), so photos are read at their own size.
+  - English was first excluded from the language clue; letting it in (CLDR already gives it high shares in many countries, so it is weak) raised the language clue to 28 fires on everyday photos, fitting the truth 82% of the time. Tuning gives it a small weight on road photos only.
+- **Result: text clues barely fire, so they add almost nothing yet.** Only 169 of 2,000 road photos and 739 of 2,997 everyday photos have any text box, and only 133 everyday photos have 20 or more confidently read Latin letters, mostly English or garbled. Some clue fires on 0.3% of road photos and about 2% of everyday photos. Where they fire, the fused score rises 1-2% (everyday 1,184 -> 1,200 x blind). Each clue's weight rests on only about a dozen tune photos where it fired, so the weights are rough. Web endings and phone codes fired on 2 photos (both wrong); place names on 8 (57% right on everyday photos) and got weight 0.
+- My read: the bottleneck is reading, not the clue logic. Road photos are small and rural; everyday photos have little legible text, and EasyOCR misreads much of what there is. A stronger reader (a vision-language model, already planned for Phase 4) is the way to make text pay off; the clue plumbing is ready for it.
+- 13 new tests (53 total): writing-system noise cases, CLDR tables, web endings and phones, watermarks, flat maps for clues that don't fire, likelihood maps, the switch, the run-time model file.
+
 ## Open questions for Alex
 
-- None right now. Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
+- **OCR quality (3d):** EasyOCR finds too little usable text to help. Options: (a) leave text clues as they are and move on to 3e; (b) try a stronger reader now (a vision-language model such as Qwen2-VL-2B, Apache 2.0, fits the 3050; risk: it may "recognise" the place instead of just reading, which would need guarding against); (c) wait for Phase 4's VLM work. My take: (c), go to 3e.
+- Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
 
 Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.

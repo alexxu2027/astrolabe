@@ -52,6 +52,7 @@ class Stack:
     logp: np.ndarray  # (n + n_tiers, K) log probability per cell, per source
     counts: np.ndarray  # (n + n_tiers,) cells each row stands for
     base: Base
+    active: np.ndarray | None = None  # (K,) False for a clue that didn't fire (its column is all zeros)
 
     @property
     def n_explicit(self) -> int:
@@ -62,24 +63,35 @@ class Stack:
         return int(hit[0]) if hit.size else self.n_explicit + self.base.tier_of(cell)
 
 
-def stack(maps: list[HexMap]) -> Stack:
-    """Put several maps (same resolution and base) on one set of rows."""
-    base = maps[0].base
-    if any(m.res != maps[0].res or m.base is not base for m in maps):
+def stack(maps: list[HexMap | None]) -> Stack:
+    """Put several maps (same resolution and base) on one set of rows.
+
+    None stands for a clue that didn't fire: a flat map, stored as a column of
+    zeros, so it adds the same to every cell and changes nothing.
+    """
+    real = [m for m in maps if m is not None]
+    if not real:
+        raise ValueError("need at least one map")
+    base = real[0].base
+    if any(m.res != real[0].res or m.base is not base for m in real):
         raise ValueError("maps must share resolution and base")
-    cells = np.unique(np.concatenate([m.cells for m in maps]))
+    cells = np.unique(np.concatenate([m.cells for m in real]))
     tiers = np.array([base.tier_of(str(c)) for c in cells], dtype=int)
     n, n_t = len(cells), len(base.tiers)
     logp = np.empty((n + n_t, len(maps)))
     tier_vals = np.array([v for v, _ in base.tiers])
     for k, m in enumerate(maps):
+        if m is None:
+            logp[:, k] = 0.0
+            continue
         p = m.background * tier_vals[tiers]
         pos = np.searchsorted(cells, m.cells)
         np.add.at(p, pos, m.probs)
         logp[:n, k] = np.log(p)
         logp[n:, k] = np.log(m.background * tier_vals)
     counts = np.concatenate([np.ones(n), [c - np.sum(tiers == t) for t, (_, c) in enumerate(base.tiers)]])
-    return Stack(cells=cells, tiers=tiers, logp=logp, counts=counts.astype(float), base=base)
+    return Stack(cells=cells, tiers=tiers, logp=logp, counts=counts.astype(float), base=base,
+                 active=np.array([m is not None for m in maps]))
 
 
 def fuse(st: Stack, weights) -> HexMap:
@@ -114,7 +126,8 @@ def explain(st: Stack, weights, cell: str) -> np.ndarray:
     """
     row = st.row_of(cell)
     u = st.base.tiers[st.base.tier_of(cell)][0]
-    return np.asarray(weights, float) * (st.logp[row] - np.log(u))
+    push = np.asarray(weights, float) * (st.logp[row] - np.log(u))
+    return push if st.active is None else np.where(st.active, push, 0.0)  # a clue that didn't fire: no push
 
 
 class Pool:
@@ -193,6 +206,29 @@ def country_map(probs: dict[str, float], country_cells: dict[str, set[str]], bac
     return HexMap(res=base.res, cells=cells[order], probs=vals[order], background=background, base=base)
 
 
+def likelihood_map(lik: dict[str, float], country_cells: dict[str, set[str]], background: float,
+                   base: Base) -> HexMap:
+    """A map from a likelihood over countries: each cell gets the likelihood of its country.
+
+    Unlike country_map (which spreads a probability *per country* over its
+    cells, so small countries get dense cells), here every cell of a country
+    gets the same value, as a clue like "the text is Cyrillic" says nothing
+    about country size. Border cells take the mean of their countries. Cells
+    in countries missing from `lik` get the smallest value given.
+    """
+    floor = min(lik.values())
+    vals: dict[str, list[float]] = {}
+    for code, cells in country_cells.items():
+        v = lik.get(code, floor)
+        for c in cells:
+            vals.setdefault(c, []).append(v)
+    cells = np.array(list(vals))
+    v = np.array([np.mean(x) for x in vals.values()])
+    v = v * (1.0 - background) / v.sum()
+    order = np.argsort(-(v + background * base.values(cells)), kind="stable")
+    return HexMap(res=base.res, cells=cells[order], probs=v[order], background=background, base=base)
+
+
 class CountryTable:
     """Which cells belong to which countries, for turning a map into country probabilities.
 
@@ -236,3 +272,118 @@ class CountryTable:
         p = self.probs(m)
         j = int(np.argmax(p))
         return str(self.codes[j]), float(p[j])
+
+
+# ---------- the "road photo or not" switch ----------
+
+class Gate:
+    """A regularised logistic regression on image features (by default L2-normalised embeddings).
+
+    prob(x) is the probability that a photo looks like a road photo. Fitted
+    with balanced classes, so it starts from 50/50. Pure numpy/scipy so it
+    has no extra dependencies and saves as plain numbers.
+    """
+
+    def __init__(self, coef, intercept: float, mean, scale, normalize: bool = True):
+        self.coef, self.intercept = np.asarray(coef, float), float(intercept)
+        self.mean, self.scale = np.asarray(mean, float), np.asarray(scale, float)
+        self.normalize = normalize  # L2-normalise each input row first (for embeddings)
+
+    def _prep(self, x) -> np.ndarray:
+        x = np.atleast_2d(np.asarray(x, float))
+        return x / np.linalg.norm(x, axis=1, keepdims=True) if self.normalize else x
+
+    @classmethod
+    def fit(cls, x, y, l2: float = 1.0, normalize: bool = True) -> "Gate":
+        """y: 1 = road photo, 0 = not. l2: penalty strength on the (standardised) coefficients."""
+        from scipy.optimize import minimize
+
+        x = cls([], 0.0, [], [], normalize)._prep(x)
+        y = np.asarray(y, float)
+        mean, scale = x.mean(axis=0), x.std(axis=0) + 1e-8
+        z = (x - mean) / scale
+        a = np.where(y == 1, 0.5 / y.sum(), 0.5 / (1 - y).sum())  # balanced classes; sums to 1
+
+        def f(theta):
+            w, b = theta[:-1], theta[-1]
+            t = z @ w + b
+            # log(1 + e^t) - y t, computed stably
+            loss = np.logaddexp(0, t) - y * t
+            p = 1 / (1 + np.exp(-t))
+            g = a * (p - y)
+            return float(a @ loss + 0.5 * l2 * w @ w / len(y)), np.concatenate([z.T @ g + l2 * w / len(y), [g.sum()]])
+
+        res = minimize(f, np.zeros(z.shape[1] + 1), jac=True, method="L-BFGS-B")
+        return cls(res.x[:-1], res.x[-1], mean, scale, normalize)
+
+    def logit(self, x) -> np.ndarray:
+        return ((self._prep(x) - self.mean) / self.scale) @ self.coef + self.intercept
+
+    def prob(self, x) -> np.ndarray:
+        return 1 / (1 + np.exp(-self.logit(x)))
+
+    def to_json(self) -> dict:
+        return {"coef": self.coef.tolist(), "intercept": self.intercept, "mean": self.mean.tolist(),
+                "scale": self.scale.tolist(), "normalize": self.normalize}
+
+    @classmethod
+    def from_json(cls, d: dict) -> "Gate":
+        return cls(d["coef"], d["intercept"], d["mean"], d["scale"], d.get("normalize", True))
+
+
+def gated(logp: np.ndarray, g: float) -> np.ndarray:
+    """A stack's log probabilities laid out for two recipes: [g * logp, (1 - g) * logp].
+
+    Fitting a Pool on these gives the road recipe in the first K weights and
+    the everyday recipe in the last K, because g*L@w_road + (1-g)*L@w_every
+    is the log-pool with blended weights. Still concave, so still a unique fit.
+    """
+    return np.concatenate([g * logp, (1 - g) * logp], axis=1)
+
+
+def blend(recipes: np.ndarray, g: float) -> np.ndarray:
+    """Per-photo weights from the two recipes (rows: road, everyday)."""
+    return g * recipes[0] + (1 - g) * recipes[1]
+
+
+def zero_shot_feature(image_emb, road_text_emb, everyday_text_emb) -> np.ndarray:
+    """Mean cosine to the road prompts minus mean cosine to the everyday prompts (one number per photo)."""
+    e = np.atleast_2d(np.asarray(image_emb, float))
+    e = e / np.linalg.norm(e, axis=1, keepdims=True)
+    r = np.asarray(road_text_emb, float)
+    v = np.asarray(everyday_text_emb, float)
+    r = r / np.linalg.norm(r, axis=1, keepdims=True)
+    v = v / np.linalg.norm(v, axis=1, keepdims=True)
+    return (e @ r.T).mean(axis=1) - (e @ v.T).mean(axis=1)
+
+
+class FusionModel:
+    """Everything fusion needs at run time, as scored: results/fusion_model.json (written by scripts/fuse.py).
+
+    Holds the sources in order, each source's map settings, the two weight
+    recipes, and the road-photo switch. weights_for(g) gives one photo's weights.
+    """
+
+    def __init__(self, d: dict):
+        self.raw = d
+        self.sources: list[str] = d["sources"]
+        self.settings: dict = d["settings"]
+        self.recipes = np.array([d["recipes"]["road"], d["recipes"]["everyday"]])
+        self.gate = Gate.from_json(d["gate"])
+        self.switch: str = d["switch"]
+        self.gate_input = d["gate_input"]
+
+    @classmethod
+    def load(cls, path) -> "FusionModel":
+        import json
+        from pathlib import Path
+
+        return cls(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    def road_likeness(self, feature) -> np.ndarray:
+        """g for each photo. feature: the StreetCLIP embedding ("learned") or zero_shot_feature ("zero-shot")."""
+        x = np.asarray(feature, float)
+        return self.gate.prob(x.reshape(-1, 1) if self.switch == "zero-shot" else x)
+
+    def weights_for(self, g: float) -> np.ndarray:
+        return blend(self.recipes, float(g))
