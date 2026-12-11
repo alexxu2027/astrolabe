@@ -2,9 +2,9 @@
 
 Start here when picking the project back up.
 
-## Where things stand (2026-12-10)
+## Where things stand (2026-12-11)
 
-**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. Next is Phase 4 (checked vision-language-model clues, including the stronger text reader shelved in 3d); plan it with Alex before building. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is planned, not started** (see "Phase 4 plan" below; Alex approved the plan 2026-12-11 and said not to build yet). Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -302,10 +302,52 @@ Edge cases and how each is handled:
 - On the 24 gallery photos: 7 confident, 4 fairly sure, 13 not sure; the right country 16 times out of 24. The sample is balanced by country, so it is full of hard places.
 - Checked by screenshots in headless Edge at desktop width and inside a 390 px frame (headless Edge won't go below a ~490 px window, so a plain narrow screenshot is cropped, not the page). The view buttons now wrap on phones. GitHub Pages stays off.
 
+## Phase 4 plan: train our own clue models (planned 2026-12-11, not started)
+
+Direction from Alex (2026-12-11): this is a portfolio piece that should show real data handling and model training (PyTorch and the tools job postings ask for), so prefer the harder route of building and training our own models over calling ready-made ones. **Do not start building until Alex says go.**
+
+Why trained models: a vision-language model (VLM) knows geography, so its "clues" can secretly be guesses of the place. A small model trained on cut-outs of one object (a bollard, a road line) never sees the whole scene, so it can't recognise the place; and a driving-side model can be tested on countries it never saw. Training data research (2026-12-11):
+- OpenStreetView-5M's training half: ~5M road photos, CC BY-SA, each with country, driving side, climate, land cover, soil and distance to sea. Labels are per country, so they need tricks (below) to stop models learning "this looks like Japan".
+- Mapillary Vistas 2.0: 25k street photos, 124 object classes incl. utility poles and lane-marking types (a bollard class is unconfirmed); a trained Mask2Former on Hugging Face. Research edition likely **non-commercial**: keep removable, like StreetCLIP.
+- Mapillary Traffic Sign Dataset (~100k photos, 300-400 sign classes, academic use); Global License Plate Dataset (5M images, 74 countries, likely CC BY-NC-ND, country labels and download unconfirmed); no global architecture-by-country dataset (WikiChurches is Europe's churches only); GeoRC (800 expert GeoGuessr reasoning chains) is useful to check our "why" lines, too small to train on.
+
+Steps:
+- **4a. Face blurring.** A small local face detector blurs faces before any model sees a photo (Alex's privacy decision). Measure what it costs the existing models.
+- **4b. Data pipeline.** Stream part of OSV-5M's training half one chunk at a time: shrink each photo to training size, keep a country-balanced selection (target ~150k photos, ~3 GB), delete originals as we go (the disk has ~54 GB free). Metadata in **Parquet**, queried with **DuckDB (SQL)**. A manifest records exactly which photos went into training.
+- **4c. Driving-side model.** Fine-tune a pretrained network (**timm**) in **PyTorch** with a hand-written training loop: mixed precision (the 3050 needs it), checkpoints, a class-balanced data loader, `torch.compile`. The mirror trick: flip each photo left-right and swap its label, so recognising the country stops helping. Honesty tests: whole countries held out of training (does it still work there?), the mirror test, and **Grad-CAM** heatmaps showing whether it looks at the cars and lane lines.
+- **4d. Object-style models.** The Vistas-trained detector finds poles, bollards, signs and road lines; the pipeline cuts them out; a small model learns which countries each style comes from, from cut-outs only (honest by construction). Fine-tuning strategies on show: freeze then unfreeze layers.
+- **4e. Calibration and fusion.** Temperature scaling so 80% means 80%; each model joins the fusion as a new source (tuned weight, ablations, both test sets). Optional: **distil** a small fast model for the CPU-only upload server.
+- **4f. The page.** The why line points at the evidence: show the bollard or road line found, "looks like ones in the Netherlands and Belgium" (road photos only).
+- **4g. Later, with API keys:** the VLM bake-off (Claude Haiku, maybe Gemini Flash, and a local open model) for text and fuzzy everyday-photo clues (materials, vegetation), with the honesty checks planned earlier: never ask "where", check against OSV-5M's labels, the mirror test, the "knows the place" test. Defaults until Alex decides: nothing sent to outside services, no spending, no "AI's own guess" source.
+
+Tools and practices, each with a real job (what employers look for, per Alex 2026-12-11):
+- PyTorch (own training loop), timm and torchvision, Hugging Face (transformers, datasets, Hub), computer vision (segmentation, cut-outs, Grad-CAM), NumPy / pandas / scikit-learn.
+- Hydra configs and fixed seeds for reproducible runs; experiment tracking (**TensorBoard** to start, no account needed; Weights & Biases or MLflow later if Alex makes an account).
+- A model card per trained model (data, tests, failure cases) and training curves in the README.
+- **ONNX** export and ONNX Runtime for fast CPU inference on the laptop server.
+- **GitHub Actions** running the tests and a linter on every push.
+- Skipped on purpose: PyTorch Lightning (hides the training loop), DVC (the manifest is enough), Optuna (the 3050 can't afford big searches), Spark and Kubernetes (don't fit one machine).
+
+Estimated effort: 1 to 2 weeks; training runs take hours. Some clues may turn out weak (poles might only narrow things to a region); report that honestly.
+
+Decisions waiting for Alex:
+- Go to start.
+- Disk: up to ~15 GB for training data and models (54 GB free).
+- OK to use the non-commercial Vistas detector (kept removable).
+- Later: API keys and a spending cap for 4g; Weights & Biases account; publishing trained models on Hugging Face Hub (under Alex's name; only models trained on CC BY-SA data, or with a licence note).
+
+## Phase 5 plan (outline): live demo
+
+- **FastAPI** upload back end, packaged with **Docker**, running on the Surface laptop server (ONNX models, CPU only), with the safeguards already decided: faces blurred, coarse answers, nothing stored, rate limits.
+- A free hosted demo (e.g. Gradio on Hugging Face Spaces) and GitHub Pages for the gallery, both only when Alex says so.
+- Portfolio polish: README rewritten as a case study (problem, one striking image, headline results, what didn't work), a comparison table against published Im2GPS3k baselines, a "lessons learned" section (the switch that learned the test sets, the watermark leak, calibration), and a short write-up or video.
+- Optional: one cloud platform (AWS, GCP or Azure) for hosting or model storage; Alex's call, as it needs his accounts and a little money.
+
 ## Open questions for Alex
 
+- **Phase 4: go, disk (~15 GB) and the non-commercial detector.** See "Phase 4 plan". Plans approved 2026-12-11; building waits for a go.
 - Phase 3 merged into `main` 2026-12-11 (Alex approved).
 - Decided 2026-12-11: a stronger text reader (a vision-language model) is **shelved until Phase 4**, which builds the same guard against a model "recognising" the place instead of reading. The text-clue plumbing is ready for it.
 - Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
 
-Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.
+Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors --extra clues` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.
