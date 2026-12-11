@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. Phase 3 is complete on `phase3-wip`; merging into `main` waits for Alex. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. Next is Phase 4 (checked vision-language-model clues, including the stronger text reader shelved in 3d); plan it with Alex before building. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -149,7 +149,7 @@ uv run python scripts/score_maps.py           # ~5 min, 10 worker processes
 uv run python scripts/make_site.py            # then open site/index.html
 ```
 
-## Phase 3: clues and fusion, on road photos and everyday photos (in progress, `phase3-wip`)
+## Phase 3: clues and fusion, on road photos and everyday photos (done, merged 2026-12-11)
 
 ### Decisions (Alex, 2026-12-10)
 
@@ -304,7 +304,7 @@ Edge cases and how each is handled:
 
 ## Open questions for Alex
 
-- **Merge Phase 3 (`phase3-wip`) into `main`?** Waiting for Alex.
+- Phase 3 merged into `main` 2026-12-11 (Alex approved).
 - Decided 2026-12-11: a stronger text reader (a vision-language model) is **shelved until Phase 4**, which builds the same guard against a model "recognising" the place instead of reading. The text-clue plumbing is ready for it.
 - Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
 

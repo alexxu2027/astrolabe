@@ -11,14 +11,14 @@ Most geolocation systems give you a pin and nothing else. Astrolabe builds its a
 
 ## Status
 
-Phases 0 to 2 are done and Phase 3 is done on branch `phase3-wip` (fusion of all models with a road-photo switch, text clues, and a "why" line per photo). Phases 0 to 2 delivered the evaluation harness, a side-by-side comparison of four open image models ([results/comparison.md](results/comparison.md)), and probability maps with a heatmap page ([results/maps_comparison.md](results/maps_comparison.md), `site/index.html`). See [HANDOFF.md](HANDOFF.md) for where things stand, and the phase plan below.
+Phases 0 to 3 are done (fusion of all models with a road-photo switch, text clues, and a "why" line per photo). Phases 0 to 2 delivered the evaluation harness, a side-by-side comparison of four open image models ([results/comparison.md](results/comparison.md)), and probability maps with a heatmap page ([results/maps_comparison.md](results/maps_comparison.md), `site/index.html`). See [HANDOFF.md](HANDOFF.md) for where things stand, and the phase plan below.
 
 | Phase | What | Status |
 |---|---|---|
 | 0 | Environment, OSV-5M sample, metrics, GeoCLIP baseline | done: GeoScore 2,345, 42% within 750 km |
 | 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | done: PLONK best, GeoScore 3,529, 56% right country, median miss 155 km |
 | 2 | Hexagon map and a static heatmap page | done: PLONK map puts 348x more probability on the true hexagon than an even spread ([results/maps_comparison.md](results/maps_comparison.md), `site/index.html`) |
-| 3 | A second test set of everyday photos (Im2GPS3k); text clues (OCR, script, language) and fusion with per-clue explanations | done on `phase3-wip`, merge pending: on everyday photos PLONK's Flickr checkpoint leads (median miss 153 km), road-trained models fall behind ([results/comparison_im2gps3k.md](results/comparison_im2gps3k.md)); fusing all models into one map, with a road-photo switch that blends two weight recipes, scores 1,101x blind on road photos and 1,683x on everyday photos (best single model 405x and 1,109x) ([results/fusion_comparison.md](results/fusion_comparison.md)); text clues from OCR built but rarely fire; the page (`site/index.html`) shows the combined map with a plain-English "why" per photo |
+| 3 | A second test set of everyday photos (Im2GPS3k); text clues (OCR, script, language) and fusion with per-clue explanations | done: on everyday photos PLONK's Flickr checkpoint leads (median miss 153 km), road-trained models fall behind ([results/comparison_im2gps3k.md](results/comparison_im2gps3k.md)); fusing all models into one map, with a road-photo switch that blends two weight recipes, scores 1,101x blind on road photos and 1,683x on everyday photos (best single model 405x and 1,109x) ([results/fusion_comparison.md](results/fusion_comparison.md)); text clues from OCR built but rarely fire; the page (`site/index.html`) shows the combined map with a plain-English "why" per photo |
 | 4 | Checked VLM clues and plates | |
 | 5 | Live demo with uploads and privacy safeguards | |
 | 6 | Street-level refinement for New York | |
