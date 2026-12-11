@@ -35,10 +35,12 @@
   h1 { font-size: 26px; margin: 0 0 4px; }
   .lede { color: var(--text-secondary); max-width: 760px; margin: 0 0 20px; }
   .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 1px; background: var(--border); border: 1px solid var(--border);
+         border-radius: 8px; overflow: hidden; max-width: 100%; }
   .seg button { border: 0; background: var(--surface-1); color: var(--text-primary); padding: 8px 14px;
-                font: inherit; cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--border); }
+                font: inherit; cursor: pointer; flex: 1 0 auto; }
+  main, .card, .body { min-width: 0; }
+  .why, .note, .lede { overflow-wrap: anywhere; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   .legend { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; flex-wrap: wrap; }
   .legend .ramp { display: inline-flex; gap: 2px; }
@@ -65,23 +67,37 @@
   .credit { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
   .credit a { color: inherit; }
   .leaflet-container { background: var(--border); font: inherit; }
+  .why { margin-top: 8px; font-size: 14px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+           border: 1px solid var(--border); margin-right: 6px; }
+  .badge.confident { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .badge.unsure { color: var(--text-secondary); }
+  details { margin-top: 8px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--text-secondary); }
+  details table { font-size: 12px; margin-top: 6px; }
+  details td, details th { padding: 3px 6px; }
+  .push { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; }
+  .push.for { background: var(--accent); }
+  .push.against { background: var(--text-secondary); }
   @media (max-width: 400px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Astrolabe heatmaps</h1>
-  <p class="lede">Where each image model thinks a street photo was taken. Each hexagon is about
-    <span id="cellkm"></span> km²; darker means more likely. The map shows the most likely hexagons
-    holding 90% of the probability. The dot is the true location. Photos are from the test half of the
-    sample, so none of them were used to tune the maps.</p>
+  <p class="lede">Where Astrolabe thinks a photo was taken, and why. "All combined" blends every image
+    model, StreetCLIP's country guess and any text read in the photo, weighted by how road-like the photo
+    looks; pick a single model to compare. Each hexagon is about <span id="cellkm"></span> km²; darker means
+    more likely. The map shows the most likely hexagons holding 90% of the probability. The dot is the true
+    location. Photos are from the test half of the sample, so none of them were used to tune anything.</p>
 
   <div class="table-wrap"><table id="summary"></table></div>
-  <p class="note">Scored on <span id="ntest"></span> test photos. "x blind" is how many times more probability the map puts on the
-    right hexagon than an even spread over Earth would (geometric mean). A well-calibrated map's 90% region holds the truth about 90% of the time.</p>
+  <p class="note">Road photos: scored on <span id="ntest"></span> test photos. "x blind" is how many times more probability the map puts on the
+    right hexagon than an even spread over Earth would (geometric mean). A well-calibrated map's 90% region holds the truth about 90% of the time.
+    <span id="everyday"></span> <span id="calib"></span></p>
 
   <div class="controls">
-    <div class="seg" id="prior" role="group" aria-label="Image model"></div>
+    <div class="seg" id="prior" role="group" aria-label="Map to show"></div>
     <div class="legend" aria-hidden="true">less likely <span class="ramp" id="ramp"></span> more likely
       <span class="truth"></span> true location</div>
   </div>
@@ -99,32 +115,50 @@
   const pct = (x) => (100 * x).toFixed(x < 0.1 ? 1 : 0) + "%";
   // "times blind": whole numbers when large, two significant digits when small (0.3x, 4.7x).
   const times = (x) => (x >= 10 ? fmt(x) : Number(x.toPrecision(2)).toString()) + "x";
-  let prior = "plonk";
-  try { prior = localStorage.getItem("astrolabe.prior") || prior; } catch (e) {}
-  if (!D.priors.some((p) => p.id === prior)) prior = D.priors[0].id;
+  let prior = "fused";
+  try { prior = localStorage.getItem("astrolabe.view") || prior; } catch (e) {}
+  if (!D.views.some((p) => p.id === prior)) prior = D.views[0].id;
+  const esc = (t) => String(t).replace(/[<>&"]/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[ch]));
 
   document.getElementById("cellkm").textContent = fmt(D.cell_km2);
-  document.getElementById("ntest").textContent = D.summary.length ? fmt(D.summary[0].n_test) : "";
+  document.getElementById("ntest").textContent = fmt(D.n_test);
+  document.getElementById("everyday").textContent = `On everyday photos people take (2,997 Flickr photos, not shown here as they
+    are not ours to publish), all combined scores ${fmt(D.everyday.fused)}x blind against ${fmt(D.everyday.best_single)}x for the
+    best single model, and names the right country ${pct(D.everyday.country_accuracy)} of the time.`;
+  const c80 = (d) => D.confidence[d].find((r) => r.min_conf === 0.8);
+  document.getElementById("calib").textContent = `"Confident" means the map gives one country at least 80%; on the test
+    photos it was then right ${pct(c80("osv5m").accuracy)} (road) and ${pct(c80("im2gps3k").accuracy)} (everyday) of the time.
+    Below 50% the page says it is not sure.`;
   document.getElementById("ramp").innerHTML = seq().map((c) => `<span style="background:${c}"></span>`).join("");
 
   function renderSummary() {
-    const rows = D.summary.map((s) => `<tr class="${s.prior === prior ? "active" : ""}"><td>${s.label}</td>
-      <td>${fmt(s.times_blind)}</td><td>${pct(s.top1)}</td><td>${pct(s.top10)}</td>
+    const rows = D.summary.map((s) => `<tr class="${s.view === prior ? "active" : ""}"><td>${s.label}</td>
+      <td>${fmt(s.times_blind)}</td><td>${pct(s.country_accuracy)}</td><td>${pct(s.top1)}</td><td>${pct(s.top10)}</td>
       <td>${pct(s.cover50)}</td><td>${pct(s.cover90)}</td><td>${fmt(s.area90_km2)} km²</td>
       <td>${fmt(s.best_cell_median_miss_km)} km</td></tr>`).join("");
-    document.getElementById("summary").innerHTML = `<thead><tr><th>Model</th><th>x blind</th><th>Top hexagon right</th>
+    document.getElementById("summary").innerHTML = `<thead><tr><th>Map</th><th>x blind</th><th>Right country</th><th>Top hexagon right</th>
       <th>In top 10</th><th>50% region holds truth</th><th>90% region holds truth</th><th>90% region size (median)</th>
       <th>Best hexagon miss (median)</th></tr></thead><tbody>${rows}</tbody>`;
   }
 
   const seg = document.getElementById("prior");
-  seg.innerHTML = D.priors.map((p) => `<button data-id="${p.id}">${p.label}</button>`).join("");
+  seg.innerHTML = D.views.map((p) => `<button data-id="${p.id}">${p.label}</button>`).join("");
   seg.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     prior = b.dataset.id;
-    try { localStorage.setItem("astrolabe.prior", prior); } catch (e) {}
+    try { localStorage.setItem("astrolabe.view", prior); } catch (e) {}
     update();
   });
+
+  function sourceTable(w) {
+    const maxAbs = Math.max(0.01, ...w.sources.map((s) => Math.abs(s.push)));
+    const rows = w.sources.map((s) => `<tr><td>${esc(s.label)}</td><td>${s.weight.toFixed(2)}</td>
+      <td><span class="push ${s.push >= 0 ? "for" : "against"}" style="width:${Math.round(40 * Math.abs(s.push) / maxAbs)}px"></span>
+      ${s.push >= 0 ? "+" : ""}${s.push.toFixed(1)}</td><td>${esc(s.own)} (${pct(s.own_p)})</td></tr>`).join("");
+    return `<table><thead><tr><th>Source</th><th>Weight</th><th>Push</th><th>Its own pick</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="note" style="margin:4px 0 0">Push: weight x log of how many times more likely than a blind guess the source
+      rates the answer's hexagon; positive argued for it. ${Math.round(100 * w.road_like)}% road-like${w.text ? "; text read: " + esc(w.text) : ""}.</div>`;
+  }
 
   const cards = D.items.map((it) => {
     const el = document.createElement("article");
@@ -132,6 +166,8 @@
     el.innerHTML = `<img class="photo" alt="Street photo, ${it.country}" loading="lazy" src="img/${it.id}.jpg">
       <div class="map" role="img" aria-label="Probability map for the photo from ${it.country}"></div>
       <div class="body"><div class="title"><span>${it.country}</span><span class="miss"></span></div>
+      <div class="why"><span class="badge ${esc(it.why.word.replace(" ", "-"))}">${esc(it.why.word)}</span>${esc(it.why.line)}</div>
+      <details><summary>How each source voted</summary>${sourceTable(it.why)}</details>
       <div class="stats"></div>
       <div class="credit">Photo: ${it.credit.replace(/[<>&]/g, "")} via Mapillary, OSV-5M, CC-BY-SA 4.0</div></div>`;
     el.querySelector("img").addEventListener("error", (e) => {

@@ -45,34 +45,18 @@ from score_maps import BACKGROUNDS, is_tune  # noqa: E402
 
 from astrolabe.borders import Borders  # noqa: E402
 from astrolabe.fusion import (CountryTable, Gate, Pool, Stack, blend, country_map, explain, fuse,  # noqa: E402
-                              gated, likelihood_map, stack)  # noqa: E402
+                              gated, stack)
 from astrolabe.geo import haversine_km  # noqa: E402
-from astrolabe.hexmap import Base, cell_area_km2, from_points, num_cells  # noqa: E402
+from astrolabe.hexmap import Base, cell_area_km2, num_cells  # noqa: E402
+from astrolabe.sources import (CLUE_MASS, CLUE_MAX, EVERYDAY_PROMPTS, IMAGE_SOURCES, LABELS,  # noqa: E402
+                               MAP_SOURCES, PLACE_BANDWIDTH_KM, ROAD_PROMPTS, SOURCES, TEXT_SOURCES,
+                               describe_text, load_text_clues, source_maps, streetclip_clue, text_map)
 
 CAND = ROOT / "data" / "candidates"
 CACHE = ROOT / "data" / "cache"
 RESULTS = ROOT / "results"
 RES = 3
-MAP_SOURCES = ["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"]
-IMAGE_SOURCES = MAP_SOURCES + ["streetclip"]
-# Text clues (Phase 3d, from data/ocr/<dataset>.jsonl via astrolabe.textclues). A clue that
-# doesn't fire on a photo is a flat map there (no effect).
-TEXT_SOURCES = ["script", "language", "web_phone", "place"]
-SOURCES = IMAGE_SOURCES + TEXT_SOURCES
-LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",
-          "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",
-          "language": "Text: language", "web_phone": "Text: web endings and phone codes",
-          "place": "Text: place names", "all text clues": "all text clues"}
-PLACE_BANDWIDTH_KM = 50
-OCR = ROOT / "data" / "ocr"
-LANG_MIN_CONF = 0.6
 DATASETS = ["osv5m", "im2gps3k"]
-# Prompts for the zero-shot version of the road-photo switch (averaged per side).
-ROAD_PROMPTS = ["a photo taken from a car on a road", "a Street View photo", "a dashcam photo of a road"]
-EVERYDAY_PROMPTS = ["a holiday photo someone took", "a photo of a famous landmark", "a photo of people",
-                    "a photo taken indoors", "a photo of nature"]
-CLUE_MASS = 0.999  # a country clue keeps its most likely countries up to this much probability
-CLUE_MAX = 40
 
 
 # ---------- per-photo work (runs in worker processes) ----------
@@ -84,32 +68,10 @@ def _init(base, country_cells, settings, table=None):
     _G.update(base=base, cc=country_cells, settings=settings, table=table)
 
 
-def _text_map(name: str, payload, background: float):
-    """A text clue's map, or None when it didn't fire."""
-    if payload is None:
-        return None
-    base = _G["base"]
-    if name == "place":
-        lats, lons, pops = np.array(payload["points"]).T
-        return from_points(lats, lons, np.maximum(pops, 1.0), res=RES, bandwidth_km=PLACE_BANDWIDTH_KM,
-                           background=background, base=base)
-    return likelihood_map(payload["lik"], _G["cc"], background=background, base=base)
-
-
 def _maps(job) -> list:
     """Every source's map for one photo, with the chosen settings (None for a text clue that didn't fire)."""
     cands, (clue, text) = job[0], job[1]
-    base, st = _G["base"], _G["settings"]
-    maps = []
-    for name in MAP_SOURCES:
-        lats, lons, w = cands[name]
-        s = st[name]
-        maps.append(from_points(lats, lons, w, res=RES, bandwidth_km=s["bandwidth_km"],
-                                background=s["background"], base=base))
-    maps.append(country_map(clue, _G["cc"], background=st["streetclip"]["background"], base=base))
-    for name in TEXT_SOURCES:
-        maps.append(_text_map(name, (text or {}).get(name), st.get(name, {}).get("background", 0.1)))
-    return maps
+    return source_maps(cands, clue, text, _G["settings"], _G["base"], _G["cc"])
 
 
 def build_stack(job):
@@ -155,7 +117,8 @@ def clue_true_prob(job):
     """q (a clue's explicit probability on the true cell, with no background) and v (the background value there)."""
     name, clue, tlat, tlon = job
     base = _G["base"]
-    m = country_map(clue, _G["cc"], background=0.0, base=base) if name == "streetclip" else _text_map(name, clue, 0.0)
+    m = (country_map(clue, _G["cc"], background=0.0, base=base) if name == "streetclip"
+         else text_map(name, clue, 0.0, base, _G["cc"]))
     cell = h3.latlng_to_cell(tlat, tlon, RES)
     hit = np.flatnonzero(m.cells == cell)
     return (float(m.probs[hit[0]]) if hit.size else 0.0), base.tiers[base.tier_of(cell)][0]
@@ -186,42 +149,6 @@ def summarize(rows: list[dict], truth: pd.DataFrame) -> dict:
     return out
 
 
-def load_text_clues(ds_name: str, ids: list[str], borders) -> list[dict | None]:
-    """Text clues per photo (same order as ids), or all None if the OCR file is missing."""
-    f = OCR / f"{ds_name}.jsonl"
-    if not f.exists():
-        print(f"{ds_name}: no OCR file ({f.relative_to(ROOT)}); text clues off")
-        return [None] * len(ids)
-    from lingua import LanguageDetectorBuilder
-
-    from astrolabe.textclues import clues_for_photo
-    det = LanguageDetectorBuilder.from_all_languages().with_preloaded_language_models().build()
-
-    def detect(text):
-        vals = det.compute_language_confidence_values(text)
-        if not vals or vals[0].value < LANG_MIN_CONF:
-            return None
-        return vals[0].language.iso_code_639_1.name.lower(), float(vals[0].value)
-
-    boxes = {}
-    for line in f.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            r = json.loads(line)
-            boxes[r["id"]] = r["boxes"]
-    missing = sum(i not in boxes for i in ids)
-    if missing:
-        print(f"{ds_name}: {missing} photos have no OCR yet; their text clues are off")
-    out = []
-    for i in ids:
-        c = clues_for_photo(boxes.get(i, []), detect_language=detect)
-        if c.get("place"):
-            # country of the most populous matched town, for the fire/accuracy report
-            lat, lon, _ = max(c["place"]["points"], key=lambda p: p[2])
-            c["place"]["top_country"] = str(borders.country_of(lat, lon)[0])
-        out.append(c)
-    return out
-
-
 def text_clue_stats(texts: list, truth: pd.DataFrame) -> dict:
     """Per clue: share of photos where it fires, and how often its top country is the true one then."""
     out = {}
@@ -239,22 +166,6 @@ def text_clue_stats(texts: list, truth: pd.DataFrame) -> dict:
         out[name] = {"n": fired, "fires": fired / max(len(texts), 1),
                      "fits_truth": right / fired if fired else None}
     return out
-
-
-def describe_text(x) -> str:
-    """A short description of the text clues that fired (for road-photo examples only)."""
-    if not x:
-        return ""
-    parts = []
-    if x.get("script"):
-        parts.append(f"writing system {x['script']['code']}")
-    if x.get("language"):
-        parts.append(f"language {x['language']['code']}")
-    if x.get("web_phone"):
-        parts.append("web/phone " + ", ".join(x["web_phone"]["codes"]))
-    if x.get("place"):
-        parts.append("place names " + ", ".join(x["place"]["names"]))
-    return "; ".join(parts)
 
 
 def balanced_acc(g, y) -> float:
@@ -330,11 +241,7 @@ def main() -> None:
         missing = sorted(set(prior.codes) - set(country_cells))
         if missing:
             print(f"{ds_name}: StreetCLIP countries with no cells (dropped): {missing}")
-        clues = []
-        for row in cp:
-            order = np.argsort(-row)
-            keep = order[: min(CLUE_MAX, int(np.searchsorted(np.cumsum(row[order]), CLUE_MASS)) + 1)]
-            clues.append({str(prior.codes[j]): float(row[j]) for j in keep})
+        clues = [streetclip_clue(row, prior.codes) for row in cp]
 
         if args.limit:
             take = slice(0, args.limit)

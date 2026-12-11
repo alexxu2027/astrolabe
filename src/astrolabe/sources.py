@@ -1,0 +1,139 @@
+"""The fusion sources, and how one photo's map is built for each of them.
+
+Shared by scripts/fuse.py (which scores the system) and scripts/make_site.py
+(which shows it), so the page always uses exactly the maps that were scored.
+
+Sources, in the order fusion weights use (results/fusion_model.json):
+  plonk, plonk_yfcc, osv5m_baseline, geoclip   maps from candidate points
+  streetclip                                   StreetCLIP's zero-shot country guesses
+  script, language, web_phone, place           text clues from OCR (None when they don't fire)
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .fusion import country_map, likelihood_map
+from .hexmap import Base, HexMap, from_points
+
+ROOT = Path(__file__).resolve().parents[2]
+OCR = ROOT / "data" / "ocr"
+
+MAP_SOURCES = ["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"]
+IMAGE_SOURCES = MAP_SOURCES + ["streetclip"]
+# A text clue that doesn't fire on a photo is a flat map there (no effect).
+TEXT_SOURCES = ["script", "language", "web_phone", "place"]
+SOURCES = IMAGE_SOURCES + TEXT_SOURCES
+LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",
+          "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",
+          "language": "Text: language", "web_phone": "Text: web endings and phone codes",
+          "place": "Text: place names", "all text clues": "all text clues"}
+
+PLACE_BANDWIDTH_KM = 50
+LANG_MIN_CONF = 0.6
+# Prompts for the zero-shot road-photo switch (averaged per side).
+ROAD_PROMPTS = ["a photo taken from a car on a road", "a Street View photo", "a dashcam photo of a road"]
+EVERYDAY_PROMPTS = ["a holiday photo someone took", "a photo of a famous landmark", "a photo of people",
+                    "a photo taken indoors", "a photo of nature"]
+CLUE_MASS = 0.999  # StreetCLIP's clue keeps its most likely countries up to this much probability
+CLUE_MAX = 40
+
+
+def streetclip_clue(probs: np.ndarray, codes) -> dict[str, float]:
+    """StreetCLIP's country probabilities for one photo, keeping the top countries up to CLUE_MASS."""
+    order = np.argsort(-probs)
+    keep = order[: min(CLUE_MAX, int(np.searchsorted(np.cumsum(probs[order]), CLUE_MASS)) + 1)]
+    return {str(codes[j]): float(probs[j]) for j in keep}
+
+
+def text_map(name: str, payload, background: float, base: Base, country_cells) -> HexMap | None:
+    """A text clue's map, or None when it didn't fire."""
+    if payload is None:
+        return None
+    if name == "place":
+        lats, lons, pops = np.array(payload["points"]).T
+        return from_points(lats, lons, np.maximum(pops, 1.0), res=base.res, bandwidth_km=PLACE_BANDWIDTH_KM,
+                           background=background, base=base)
+    return likelihood_map(payload["lik"], country_cells, background=background, base=base)
+
+
+def source_maps(cands: dict, clue: dict, text: dict | None, settings: dict, base: Base,
+                country_cells) -> list[HexMap | None]:
+    """Every source's map for one photo, in SOURCES order.
+
+    cands: name -> (lats, lons, weights) for each of MAP_SOURCES; clue: StreetCLIP's
+    country probabilities; text: the photo's text clues (textclues.clues_for_photo) or None.
+    """
+    maps: list[HexMap | None] = []
+    for name in MAP_SOURCES:
+        lats, lons, w = cands[name]
+        s = settings[name]
+        maps.append(from_points(lats, lons, w, res=base.res, bandwidth_km=s["bandwidth_km"],
+                                background=s["background"], base=base))
+    maps.append(country_map(clue, country_cells, background=settings["streetclip"]["background"], base=base))
+    for name in TEXT_SOURCES:
+        maps.append(text_map(name, (text or {}).get(name), settings.get(name, {}).get("background", 0.1), base,
+                             country_cells))
+    return maps
+
+
+def language_detector():
+    """A callable(text) -> (iso639_1, confidence) or None, for textclues.clues_for_photo."""
+    from lingua import LanguageDetectorBuilder
+
+    det = LanguageDetectorBuilder.from_all_languages().with_preloaded_language_models().build()
+
+    def detect(text):
+        vals = det.compute_language_confidence_values(text)
+        if not vals or vals[0].value < LANG_MIN_CONF:
+            return None
+        return vals[0].language.iso_code_639_1.name.lower(), float(vals[0].value)
+
+    return detect
+
+
+def load_text_clues(ds_name: str, ids: list[str], borders) -> list[dict | None]:
+    """Text clues per photo (same order as ids) from data/ocr/<set>.jsonl, or all None if it is missing."""
+    f = OCR / f"{ds_name}.jsonl"
+    if not f.exists():
+        print(f"{ds_name}: no OCR file ({f.relative_to(ROOT)}); text clues off")
+        return [None] * len(ids)
+    from .textclues import clues_for_photo
+
+    detect = language_detector()
+    boxes = {}
+    for line in f.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            boxes[r["id"]] = r["boxes"]
+    missing = sum(i not in boxes for i in ids)
+    if missing:
+        print(f"{ds_name}: {missing} photos have no OCR yet; their text clues are off")
+    out = []
+    for i in ids:
+        c = clues_for_photo(boxes.get(i, []), detect_language=detect)
+        if c.get("place"):
+            # country of the most populous matched town, for reports
+            lat, lon, _ = max(c["place"]["points"], key=lambda p: p[2])
+            c["place"]["top_country"] = str(borders.country_of(lat, lon)[0])
+        out.append(c)
+    return out
+
+
+def describe_text(x) -> str:
+    """A short description of the text clues that fired."""
+    if not x:
+        return ""
+    parts = []
+    if x.get("script"):
+        parts.append(f"writing system {x['script']['code']}")
+    if x.get("language"):
+        parts.append(f"language {x['language']['code']}")
+    if x.get("web_phone"):
+        parts.append("web/phone " + ", ".join(x["web_phone"]["codes"]))
+    if x.get("place"):
+        parts.append("place names " + ", ".join(x["place"]["names"]))
+    return "; ".join(parts)

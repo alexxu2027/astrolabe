@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-10)
 
-**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). Next: 3e (a "why" line per photo on the page); see "Open questions" for the OCR decision. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is in progress on branch `phase3-wip`.** Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. Phase 3 is complete on `phase3-wip`; merging into `main` waits for Alex. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -164,7 +164,7 @@ uv run python scripts/make_site.py            # then open site/index.html
 - 3b. Country layer from Natural Earth borders (public domain) and a land-only background for the maps; relabel Im2GPS3k countries with real borders. **Done.**
 - 3c. Fusion engine (weighted log-pool, weights tuned on half and scored on the other half), first with PLONK (both checkpoints), the OSV-5M baseline and StreetCLIP's country guesses; per-source explanation of every answer. **Done.**
 - 3d. Text clues: OCR, writing system, language, web endings and phone codes, place names (GeoNames). Measure how often each fires on each test set.
-- 3e. A "why" line per photo on the page. Pages stays off.
+- 3e. A "why" line per photo on the page. Pages stays off. **Done.**
 
 ### 3a results: Im2GPS3k (2,997 everyday Flickr photos)
 
@@ -294,9 +294,18 @@ Edge cases and how each is handled:
 - My read: the bottleneck is reading, not the clue logic. Road photos are small and rural; everyday photos have little legible text, and EasyOCR misreads much of what there is. A stronger reader (a vision-language model, already planned for Phase 4) is the way to make text pay off; the clue plumbing is ready for it.
 - 13 new tests (53 total): writing-system noise cases, CLDR tables, web endings and phones, watermarks, flat maps for clues that don't fire, likelihood maps, the switch, the run-time model file.
 
+### 3e: the "why" line on the page (done)
+
+- `src/astrolabe/sources.py`: the sources and how one photo's map is built for each, moved out of `scripts/fuse.py` so the page and the scoring share one code path. Checked: re-running `fuse.py` after the move gives byte-identical results files.
+- `src/astrolabe/why.py`: `explain_photo` turns the exact per-source pushes into a sentence. A confidence word ("confident" at 80%+, "fairly sure" at 50-80%, otherwise "Not sure. Best guess ..."), backed by the measured calibration; which recipe the switch chose; the main support; any text read; and other views (a source whose own pick was another country). 5 tests.
+- `scripts/make_site.py` now builds every view from `results/fusion_model.json` and `sources.source_maps`, the same maps that were scored (land background, shared settings; the Phase 2 per-model settings are no longer used on the page). Views: All combined (default), PLONK road, OSV-5M baseline, GeoCLIP, PLONK Flickr. Each card has the why line and an expandable "How each source voted" table. The summary table comes from `results/fusion_metrics.json`, and a note gives the everyday-photo numbers, which can't be shown as photos (not ours to publish).
+- On the 24 gallery photos: 7 confident, 4 fairly sure, 13 not sure; the right country 16 times out of 24. The sample is balanced by country, so it is full of hard places.
+- Checked by screenshots in headless Edge at desktop width and inside a 390 px frame (headless Edge won't go below a ~490 px window, so a plain narrow screenshot is cropped, not the page). The view buttons now wrap on phones. GitHub Pages stays off.
+
 ## Open questions for Alex
 
-- **OCR quality (3d):** EasyOCR finds too little usable text to help. Options: (a) leave text clues as they are and move on to 3e; (b) try a stronger reader now (a vision-language model such as Qwen2-VL-2B, Apache 2.0, fits the 3050; risk: it may "recognise" the place instead of just reading, which would need guarding against); (c) wait for Phase 4's VLM work. My take: (c), go to 3e.
+- **Merge Phase 3 (`phase3-wip`) into `main`?** Waiting for Alex.
+- Decided 2026-12-11: a stronger text reader (a vision-language model) is **shelved until Phase 4**, which builds the same guard against a model "recognising" the place instead of reading. The text-clue plumbing is ready for it.
 - Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
 
 Laptop note: before more work there, `git checkout main && git pull`, then `uv sync --extra priors` (its PyTorch stays the CPU build). Run `git status` there first: the half-finished StreetCLIP file and run logs from the laptop are superseded, but check nothing else is uncommitted.
