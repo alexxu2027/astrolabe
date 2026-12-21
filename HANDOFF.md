@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-11)
 
-**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is in progress** (Alex said go 2026-12-21; see "Phase 4 progress" below). 4a is done; 4b and 4c are under way. Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is in progress** (Alex said go 2026-12-21; see "Phase 4 progress" below). 4a and 4b are done; 4c is training. Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -352,6 +352,15 @@ Decisions waiting for Alex:
 
 - Only PLONK (YFCC)'s drop is clearly more than chance. With faces in 37% of everyday photos, the cost over the whole set should be about 1 point for the top two models. Not tested on road photos.
 - **Not connected yet:** `run_prior.py`, `build_candidates.py`, `fuse.py`, `run_ocr.py` and `make_site.py` still read unblurred photos.
+
+### 4b: training photos (done 2026-12-21)
+
+- `scripts/build_train_set.py` works through 20 of OSV-5M's 98 training zips one at a time (download, pick, blur faces, shrink to 320 px, write a Parquet manifest, delete the zip). It took about 30 minutes and can be stopped and restarted. Files go in `M:\astrolabe`; set `ASTROLABE_BIG` for another place.
+- Result: **216,585 photos, 215 countries, 8.4 GB**, at most 2,500 per country; 155 countries have 100 or more; 45,960 photos (21%) are from left-driving countries. No photo or Mapillary sequence is shared with the OSV-5M test set. No unreadable photos; 500 random files opened fine.
+- **OSV-5M's `drive_side` column is wrong** for Great Britain, Tanzania, Brunei, Macau, the Falklands, both Virgin Islands and Christmas Island (marked as driving on the right). `src/astrolabe/driving.py` replaces it. That list was written from general knowledge, not from a cited source.
+- One photo per drive holds only inside each zip: the 216,585 photos come from 152,831 drives. Validation splits by map cell, so a drive that crosses a cell edge can touch both sides; the held-out countries don't have this problem.
+- The manifests are not committed; the script rebuilds the same pick from its seed.
+- Rebuild: `uv sync --extra priors --extra clues --extra train`, get `train.csv` from the OSV-5M dataset into `M:\astrolabe\osv5m_train`, then `uv run python scripts/build_train_set.py`.
 
 ## Phase 5 plan (outline): live demo
 

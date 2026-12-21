@@ -39,6 +39,13 @@ clues = [
     "lingua-language-detector",    # language of short texts (Apache-2.0)
     "wordfreq",                    # common-word filter for place names (code MIT, data CC BY-SA 4.0)
 ]
+train = [
+    "duckdb>=2.0.1",
+    "hydra-core",
+    "pyarrow>=27.0.0",
+    "tensorboard>=2.22.0",
+    "timm>=1.0.32",
+]
 
 [dependency-groups]
 dev = ["pytest"]
