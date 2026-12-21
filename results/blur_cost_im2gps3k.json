@@ -1,0 +1,103 @@
+{
+  "dataset": "im2gps3k",
+  "photos": 2997,
+  "photos_with_faces": 1119,
+  "tested": 500,
+  "models": {
+    "geoclip": {
+      "plain": {
+        "within_200km": 0.472,
+        "within_750km": 0.646,
+        "median_km": 296.6651274502799
+      },
+      "blurred": {
+        "within_200km": 0.448,
+        "within_750km": 0.63,
+        "median_km": 333.08900883680803
+      },
+      "change_within_200km": [
+        -0.024,
+        -0.048,
+        0.0
+      ]
+    },
+    "plonk": {
+      "plain": {
+        "within_200km": 0.352,
+        "within_750km": 0.566,
+        "median_km": 522.3582400230944
+      },
+      "blurred": {
+        "within_200km": 0.344,
+        "within_750km": 0.574,
+        "median_km": 510.7094402433767
+      },
+      "plain_other_seed": {
+        "within_200km": 0.366,
+        "within_750km": 0.566,
+        "median_km": 507.1268607142423
+      },
+      "change_within_200km": [
+        -0.008,
+        -0.034,
+        0.018
+      ]
+    },
+    "plonk_yfcc": {
+      "plain": {
+        "within_200km": 0.504,
+        "within_750km": 0.638,
+        "median_km": 195.36781357522463
+      },
+      "blurred": {
+        "within_200km": 0.478,
+        "within_750km": 0.598,
+        "median_km": 324.01480550352835
+      },
+      "plain_other_seed": {
+        "within_200km": 0.51,
+        "within_750km": 0.628,
+        "median_km": 163.98935487037957
+      },
+      "change_within_200km": [
+        -0.026,
+        -0.046,
+        -0.008
+      ]
+    },
+    "streetclip": {
+      "plain": {
+        "within_200km": 0.126,
+        "within_750km": 0.466,
+        "median_km": 861.420687875782
+      },
+      "blurred": {
+        "within_200km": 0.132,
+        "within_750km": 0.452,
+        "median_km": 1012.7656391725964
+      },
+      "change_within_200km": [
+        0.006,
+        -0.01,
+        0.022
+      ]
+    },
+    "osv5m_baseline": {
+      "plain": {
+        "within_200km": 0.21,
+        "within_750km": 0.376,
+        "median_km": 1319.4066312777647
+      },
+      "blurred": {
+        "within_200km": 0.202,
+        "within_750km": 0.38,
+        "median_km": 1350.6683384235266
+      },
+      "change_within_200km": [
+        -0.008,
+        -0.026,
+        0.01
+      ]
+    }
+  }
+}

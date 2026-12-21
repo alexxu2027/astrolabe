@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-11)
 
-**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is planned, not started** (see "Phase 4 plan" below; Alex approved the plan 2026-12-11 and said not to build yet). Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is in progress** (Alex said go 2026-12-21; see "Phase 4 progress" below). 4a is done; 4b and 4c are under way. Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -304,7 +304,7 @@ Edge cases and how each is handled:
 
 ## Phase 4 plan: train our own clue models (planned 2026-12-11, not started)
 
-Direction from Alex (2026-12-11): this is a portfolio piece that should show real data handling and model training (PyTorch and the tools job postings ask for), so prefer the harder route of building and training our own models over calling ready-made ones. **Do not start building until Alex says go.**
+Direction from Alex (2026-12-11): this is a portfolio piece that should show real data handling and model training (PyTorch and the tools job postings ask for), so prefer the harder route of building and training our own models over calling ready-made ones. Alex said go 2026-12-21.
 
 Why trained models: a vision-language model (VLM) knows geography, so its "clues" can secretly be guesses of the place. A small model trained on cut-outs of one object (a bollard, a road line) never sees the whole scene, so it can't recognise the place; and a driving-side model can be tested on countries it never saw. Training data research (2026-12-11):
 - OpenStreetView-5M's training half: ~5M road photos, CC BY-SA, each with country, driving side, climate, land cover, soil and distance to sea. Labels are per country, so they need tricks (below) to stop models learning "this looks like Japan".
@@ -331,10 +331,27 @@ Tools and practices, each with a real job (what employers look for, per Alex 202
 Estimated effort: 1 to 2 weeks; training runs take hours. Some clues may turn out weak (poles might only narrow things to a region); report that honestly.
 
 Decisions waiting for Alex:
-- Go to start.
-- Disk: up to ~15 GB for training data and models (54 GB free).
 - OK to use the non-commercial Vistas detector (kept removable).
 - Later: API keys and a spending cap for 4g; Weights & Biases account; publishing trained models on Hugging Face Hub (under Alex's name; only models trained on CC BY-SA data, or with a licence note).
+
+## Phase 4 progress
+
+### 4a: face blurring (done 2026-12-21)
+
+- `src/astrolabe/faces.py`: YuNet (OpenCV model zoo, MIT, runs on the CPU) finds faces at two sizes; each is shrunk to 5 x 5 colour blocks and smoothed, so the detail is gone, not just hidden.
+- `scripts/find_faces.py` finds a detected face in 1,119 of the 2,997 everyday photos and 39 of the 2,000 road photos. 120 detections were checked by eye: mostly real faces, plus harmless extras such as statues. **How many faces it misses was not measured.**
+- `scripts/blur_cost.py`: the same 500 everyday photos with faces, as they are and blurred. Share of guesses within 200 km (`results/blur_cost_im2gps3k.json`):
+
+| Model | As is | Blurred | Change in points (95% range) |
+|---|---|---|---|
+| PLONK (YFCC) | 50.4% | 47.8% | -2.6 (-4.6 to -0.8) |
+| GeoCLIP | 47.2% | 44.8% | -2.4 (-4.8 to 0.0) |
+| PLONK (OSV-5M) | 35.2% | 34.4% | -0.8 (-3.4 to 1.8) |
+| OSV-5M baseline | 21.0% | 20.2% | -0.8 (-2.6 to 1.0) |
+| StreetCLIP | 12.6% | 13.2% | +0.6 (-1.0 to 2.2) |
+
+- Only PLONK (YFCC)'s drop is clearly more than chance. With faces in 37% of everyday photos, the cost over the whole set should be about 1 point for the top two models. Not tested on road photos.
+- **Not connected yet:** `run_prior.py`, `build_candidates.py`, `fuse.py`, `run_ocr.py` and `make_site.py` still read unblurred photos.
 
 ## Phase 5 plan (outline): live demo
 
@@ -345,7 +362,8 @@ Decisions waiting for Alex:
 
 ## Open questions for Alex
 
-- **Phase 4: go, disk (~15 GB) and the non-commercial detector.** See "Phase 4 plan". Plans approved 2026-12-11; building waits for a go.
+- Phase 4: Alex said go 2026-12-21 and pointed to the faster, larger drives; big files go in `M:\astrolabe`. Alex also approved committing and pushing each finished Phase 4 step to `phase4-wip`.
+- **Rerun Phases 1 to 3 with faces blurred?** Suggested alongside 4e. Until then the published results were made without blurring.
 - Phase 3 merged into `main` 2026-12-11 (Alex approved).
 - Decided 2026-12-11: a stronger text reader (a vision-language model) is **shelved until Phase 4**, which builds the same guard against a model "recognising" the place instead of reading. The text-clue plumbing is ready for it.
 - Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
