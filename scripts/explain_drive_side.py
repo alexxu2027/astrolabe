@@ -26,22 +26,10 @@ from omegaconf import OmegaConf
 from torch.utils.data import DataLoader
 
 from astrolabe.datasets import ROOT
-from astrolabe.driveside import DriveSide, grad_cam, left_logit, load_manifest, split, to_input
+from astrolabe.driveside import DriveSide, by_country, grad_cam, held_out_countries, left_logit, load_manifest, split, to_input
 from astrolabe.trainset import BIG
 
 GRID = (7, 11)  # the network's last layer sees a 224 x 352 photo as 7 x 11 squares
-
-
-def by_country(df: pd.DataFrame, ok: np.ndarray) -> dict:
-    """Mean over countries within each side, then over the sides, so guessing scores 50%."""
-    acc = pd.Series(ok, index=df.index).groupby(df["country"]).mean()
-    left = df.groupby("country")["drives_left"].first()[acc.index]
-    rng = np.random.default_rng(0)
-    a, b = acc[left].to_numpy(), acc[~left].to_numpy()
-    boot = [(rng.choice(a, len(a)).mean() + rng.choice(b, len(b)).mean()) / 2 for _ in range(4000)]
-    return {"accuracy": float((a.mean() + b.mean()) / 2), "range95": np.percentile(boot, [2.5, 97.5]).tolist(),
-            "left_countries": float(a.mean()), "right_countries": float(b.mean()),
-            "by_country": acc.round(3).to_dict(), "photos": len(df)}
 
 
 def hide(x: torch.Tensor, cells: torch.Tensor) -> torch.Tensor:
@@ -65,7 +53,7 @@ def main() -> None:
     model = model.to(dev, memory_format=torch.channels_last).eval()
 
     df = load_manifest(BIG / "manifest")
-    df = df[split(df, list(cfg.held_out), cfg.val_share) == "held_out"].reset_index(drop=True)
+    df = df[split(df, held_out_countries(df, cfg), cfg.val_share) == "held_out"].reset_index(drop=True)
     if args.limit:
         df = df.sample(args.limit, random_state=0).reset_index(drop=True)
     data = DriveSide(df, BIG / "train320", cfg.height, cfg.width, train=False)

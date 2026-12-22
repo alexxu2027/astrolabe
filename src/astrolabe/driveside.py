@@ -52,6 +52,42 @@ def split(df: pd.DataFrame, held_out: list[str], val_share: float) -> pd.Series:
     return pd.Series(np.where(df["country"].isin(held_out), "held_out", out), index=df.index)
 
 
+def country_folds(df: pd.DataFrame, k: int) -> list[list[str]]:
+    """Every country in exactly one of k groups, for k models that each skip one group.
+
+    Within each side, the biggest remaining country goes to the group with the
+    fewest photos, so the groups end up with similar sizes and side shares.
+    """
+    out: list[list[str]] = [[] for _ in range(k)]
+    for _, g in df.groupby("drives_left"):
+        n = g["country"].value_counts()
+        load = [0] * k
+        for c in sorted(n.index, key=lambda c: (-n[c], c)):
+            i = min(range(k), key=lambda j: (load[j], len(out[j]), j))
+            out[i].append(c)
+            load[i] += int(n[c])
+    return [sorted(f) for f in out]
+
+
+def held_out_countries(df: pd.DataFrame, cfg) -> list[str]:
+    """The countries a run never trains on: its list, or its fold if it has one."""
+    if cfg.get("fold") is None:
+        return list(cfg.held_out)
+    return country_folds(df, cfg.folds)[cfg.fold]
+
+
+def by_country(df: pd.DataFrame, ok: np.ndarray) -> dict:
+    """Mean over countries within each side, then over the sides, so guessing scores 50%."""
+    acc = pd.Series(ok, index=df.index).groupby(df["country"]).mean()
+    left = df.groupby("country")["drives_left"].first()[acc.index]
+    rng = np.random.default_rng(0)
+    a, b = acc[left].to_numpy(), acc[~left].to_numpy()
+    boot = [(rng.choice(a, len(a)).mean() + rng.choice(b, len(b)).mean()) / 2 for _ in range(4000)]
+    return {"accuracy": float((a.mean() + b.mean()) / 2), "range95": np.percentile(boot, [2.5, 97.5]).tolist(),
+            "left_countries": float(a.mean()), "right_countries": float(b.mean()),
+            "by_country": acc.round(3).to_dict(), "photos": len(df)}
+
+
 def weights(df: pd.DataFrame) -> np.ndarray:
     """Drawing weights: each side equally often, countries within a side by the square root of their size."""
     n = df.groupby("country")["id"].transform("size")

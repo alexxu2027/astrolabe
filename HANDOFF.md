@@ -380,8 +380,17 @@ Decisions waiting for Alex:
 
 1. Finish the everyday sealed set; add photos of Alex's own as a separate small set if offered (kept on this PC).
 2. Rerun Phases 1 to 3 with faces blurred, as the new baseline. `uv run python scripts/rerun_all.py` does every step in order, picks up where it stopped, and won't start while a game holds the graphics card; `--list` shows progress and `--compare` writes the before and after table.
-3. Before fusing driving side: five versions, each skipping a fifth of the countries (about 6 hours), so every photo is judged by a model that never saw its country.
-4. Set the rule for keeping a clue before seeing its results; then calibrate, including "not sure" when no road is visible.
+3. Before fusing driving side: `uv run python scripts/train_folds.py` trains five versions, each skipping a fifth of the countries (43,317 photos per group), so every photo is judged by a model that never saw its country. About 80 minutes each; needs a free graphics card; safe to stop and restart. **Written and tried for two steps on the processor, not trained yet.**
+4. The rule for keeping a clue is in `docs/clue_rule.md` (code: `src/astrolabe/keep.py`), written before any trained clue was fused. `fuse.py` now also saves each test photo's score to `data/blurred/` so clues can be compared photo by photo.
+5. Then calibrate, including "not sure" when no road is visible.
+
+### 4d groundwork: what we may use to find objects (checked 2026-12-22)
+
+- **Mapillary Vistas 2.0 has no bollard class.** It does have utility poles, poles, guard rails, street lights and about 24 lane-marking types (class list as published in MMSegmentation).
+- **Its terms are not settled.** Mapillary offers a free research edition and a paid commercial one; the licence text itself could not be read (the page needs a browser). Meta's trained Mask2Former models, the Vistas ones included, are **CC BY-NC 4.0** (the repo's MODEL_ZOO.md), so non-commercial. Treat the dataset the same way until someone reads its terms.
+- **Grounding DINO and OWLv2 are Apache-2.0** and find objects from a text description, so they can be asked for "bollard" with no dataset to license. How well they do on our small photos is untested.
+- Open Images has street lights, traffic signs and fire hydrants, but no bollards or utility poles.
+- Suggested: try Grounding DINO first, on about 200 road photos checked by eye; use Vistas only if road lines need it.
 
 ## Phase 5 plan (outline): live demo
 

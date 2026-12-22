@@ -66,3 +66,17 @@ def test_grad_cam_shape_and_mirror():
     base2, cam2 = grad_cam(net, x.flip(3))
     assert torch.allclose(base, -base2, atol=1e-5) and torch.allclose(cam.flip(2), cam2, atol=1e-5)
     assert all(p.grad is None for p in net.parameters())
+
+
+def test_country_folds_cover_every_country_once_and_balance():
+    from astrolabe.driveside import country_folds
+
+    rng = np.random.default_rng(0)
+    n = {f"{'L' if i < 20 else 'R'}{i}": int(rng.integers(5, 400)) for i in range(80)}
+    df = pd.DataFrame([{"country": c, "drives_left": c[0] == "L"} for c, k in n.items() for _ in range(k)])
+    f = country_folds(df, 5)
+    assert sorted(c for g in f for c in g) == sorted(n)
+    assert f == country_folds(df.sample(frac=1, random_state=1), 5)
+    for side in "LR":
+        size = [sum(n[c] for c in g if c[0] == side) for g in f]
+        assert max(size) < 1.25 * min(size)

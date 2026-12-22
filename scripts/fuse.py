@@ -425,6 +425,10 @@ def main() -> None:
             test_pool = Pool([Stack(cells=None, tiers=None, logp=gated(stacks[d][i][0], g_test[chosen][j]),
                                     counts=stacks[d][i][1], base=base) for j, i in enumerate(test_idx)],
                              [stacks[d][i][2] for i in test_idx])
+            # Local only: each photo's score, so a new clue can be compared photo by photo (docs/clue_rule.md).
+            pd.DataFrame({"id": tt.id, "country": tt.border_country, "log_score": test_pool.log_scores(
+                np.concatenate([recipes[chosen][0], recipes[chosen][1]]))}
+                         ).to_csv(CAND.parent / f"fused_scores_{d}.csv", index=False)
             drop = {}
             for name, w in ablations.items():
                 ls = float(np.mean(test_pool.log_scores(w)))

@@ -22,6 +22,9 @@ compile: false
 max_steps: null              # stop early (smoke test)
 # Whole countries the model never trains on: five per side, from different regions.
 held_out: [GB, NZ, TH, ZA, LK, PT, MX, PH, KR, "NO"]
+# Set fold=0..4 to skip a fifth of all countries instead (scripts/train_folds.py does all five).
+fold: null
+folds: 5
 hydra:
   run:
     dir: .

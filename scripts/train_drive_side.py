@@ -21,7 +21,7 @@ from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import DataLoader, WeightedRandomSampler
 from torch.utils.tensorboard import SummaryWriter
 
-from astrolabe.driveside import DriveSide, left_logit, load_manifest, split, to_input, weights
+from astrolabe.driveside import DriveSide, held_out_countries, left_logit, load_manifest, split, to_input, weights
 from astrolabe.trainset import BIG
 
 
@@ -65,7 +65,7 @@ def main(cfg: DictConfig) -> None:
     run.mkdir(parents=True, exist_ok=True)
 
     df = load_manifest(BIG / "manifest")
-    part = split(df, list(cfg.held_out), cfg.val_share)
+    part = split(df, held_out_countries(df, cfg), cfg.val_share)
     train = df[part == "train"].reset_index(drop=True)
     evals = {}
     for k in ("val", "held_out"):
@@ -107,7 +107,7 @@ def main(cfg: DictConfig) -> None:
 
     for epoch in range(first, cfg.epochs):
         g = torch.Generator().manual_seed(cfg.seed * 1000 + epoch)
-        sampler = WeightedRandomSampler(torch.as_tensor(weights(train)), steps * cfg.batch, generator=g)
+        sampler = WeightedRandomSampler(torch.tensor(weights(train)), steps * cfg.batch, generator=g)
         loader = DataLoader(mk(train, True), batch_size=cfg.batch, sampler=sampler, drop_last=True, generator=g, **opts)
         model.train()
         seen, t = torch.zeros(2, device=device), time.time()
