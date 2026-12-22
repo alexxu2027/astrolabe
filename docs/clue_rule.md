@@ -7,7 +7,7 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 **It stays only if all three hold on the test halves:**
 
 1. On the photos it is meant for (road photos, for driving side), the average gain is at least 0.02. That means the true place gets about 2% more probability on a typical photo. Smaller gains aren't worth another model to run.
-2. That gain is clearly more than chance: the 95% range stays above zero. The range comes from redrawing whole countries, because photos from one country rise and fall together.
+2. That gain is clearly more than chance: the 95% range stays above zero. The range comes from redrawing whole countries, and then whole photographers, because their photos rise and fall together; it covers both.
 3. It doesn't noticeably hurt the other kind of photo: the low end of its range there is no worse than -0.01.
 
 **Rules around it:**
@@ -16,6 +16,11 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 - A trained clue is judged with answers from models that never trained on the photo's country. The normal model's result is reported next to it, but doesn't decide.
 - At the end of the phase, the sealed sets are opened once with everything that was kept. If a clue's gain there is zero or less, it is taken out, and that is reported.
 - Changing this file after a clue has been scored has to be stated here, with the reason.
+
+## Changes
+
+- **2026-12-22, before any clue was scored on a test half.** The tune and test halves used to be split photo by photo, and 68% of the road test photos (96% of the everyday ones) shared a photographer with the tune half. Now each photographer is in one half only (`src/astrolabe/halves.py`), and the range also redraws photographers. The everyday set has only 198 photographers, so a range that ignored them would look surer than it is.
+- **Seen before the change:** a reviewer ran the first driving-side model on the *old tune half* of the road photos and measured a gain of about +0.05 (range +0.03 to +0.08), on unblurred photos. It chose nothing and touched no test photo of the old split, but some of those photos are test photos now, so the first judged result isn't perfectly blind. The model judged later will be a different one (five folds, blurred photos).
 
 ## Tries
 

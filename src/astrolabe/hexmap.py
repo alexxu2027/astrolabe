@@ -14,7 +14,7 @@ Probabilities always sum to 1: sum(explicit) + background == 1.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cached_property, lru_cache
+from functools import cache, cached_property, lru_cache
 
 import h3
 import numpy as np
@@ -22,7 +22,7 @@ import numpy as np
 from .geo import EARTH_RADIUS_KM
 
 
-@lru_cache(maxsize=None)
+@cache
 def _center(cell: str) -> tuple[float, float]:
     return h3.cell_to_latlng(cell)
 
@@ -65,7 +65,7 @@ class Base:
         return np.array([self.tiers[self.tier_of(str(c))][0] for c in cells], dtype=float)
 
 
-@lru_cache(maxsize=None)
+@cache
 def uniform_base(res: int) -> Base:
     return Base(res)
 

@@ -75,7 +75,7 @@ def test_rejects_bad_input():
 
 # --- land-aware background (Phase 3b) ---------------------------------------
 
-from astrolabe.hexmap import Base, HexMap  # noqa: E402
+from astrolabe.hexmap import Base  # noqa: E402
 
 NYC = (40.71, -74.0)
 LAND = frozenset({h3.latlng_to_cell(*NYC, 3), h3.latlng_to_cell(48.85, 2.35, 3), h3.latlng_to_cell(-33.9, 151.2, 3)})

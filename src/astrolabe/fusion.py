@@ -94,6 +94,19 @@ def stack(maps: list[HexMap | None]) -> Stack:
                  active=np.array([m is not None for m in maps]))
 
 
+def compact(logp: np.ndarray, counts: np.ndarray, true_row: int) -> tuple[np.ndarray, np.ndarray, int]:
+    """The same table with identical rows merged into one that stands for all their cells.
+
+    Whole countries often share a row (a country clue rates all its cells the
+    same), so this saves most of the memory. Scores under any weights don't change.
+    """
+    rows, idx = np.unique(logp, axis=0, return_inverse=True)
+    idx = idx.ravel()
+    n = np.bincount(idx, weights=counts)
+    keep = n > 0  # a background row with no cells left stands for nothing
+    return rows[keep], n[keep], int(np.cumsum(keep)[idx[true_row]] - 1)
+
+
 def fuse(st: Stack, weights) -> HexMap:
     """The weighted log-pool of a stack's sources, as a HexMap."""
     w = np.asarray(weights, float)
@@ -140,7 +153,8 @@ class Pool:
 
     def __init__(self, stacks: list[Stack], true_rows: list[int], image_weights=None):
         self.logp = np.concatenate([s.logp for s in stacks])
-        self.log_counts = np.log(np.concatenate([s.counts for s in stacks]))
+        with np.errstate(divide="ignore"):  # a row standing for no cells counts for nothing (log 0)
+            self.log_counts = np.log(np.concatenate([s.counts for s in stacks]))
         sizes = np.array([len(s.counts) for s in stacks])
         self.starts = np.concatenate([[0], np.cumsum(sizes)[:-1]])
         self.seg = np.repeat(np.arange(len(stacks)), sizes)
@@ -294,7 +308,7 @@ class Gate:
         return x / np.linalg.norm(x, axis=1, keepdims=True) if self.normalize else x
 
     @classmethod
-    def fit(cls, x, y, l2: float = 1.0, normalize: bool = True) -> "Gate":
+    def fit(cls, x, y, l2: float = 1.0, normalize: bool = True) -> Gate:
         """y: 1 = road photo, 0 = not. l2: penalty strength on the (standardised) coefficients."""
         from scipy.optimize import minimize
 
@@ -327,7 +341,7 @@ class Gate:
                 "scale": self.scale.tolist(), "normalize": self.normalize}
 
     @classmethod
-    def from_json(cls, d: dict) -> "Gate":
+    def from_json(cls, d: dict) -> Gate:
         return cls(d["coef"], d["intercept"], d["mean"], d["scale"], d.get("normalize", True))
 
 
@@ -374,7 +388,7 @@ class FusionModel:
         self.gate_input = d["gate_input"]
 
     @classmethod
-    def load(cls, path) -> "FusionModel":
+    def load(cls, path) -> FusionModel:
         import json
         from pathlib import Path
 

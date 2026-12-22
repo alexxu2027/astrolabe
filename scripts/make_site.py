@@ -29,12 +29,13 @@ import pandas as pd
 
 from astrolabe.borders import Borders
 from astrolabe.countries import CountryLookup, country_name
-from astrolabe.datasets import CACHE, CANDIDATES as CAND, Photos, get
+from astrolabe.datasets import CACHE, Photos, get
+from astrolabe.datasets import CANDIDATES as CAND
 from astrolabe.fusion import CountryTable, FusionModel, fuse, stack, zero_shot_feature
 from astrolabe.geo import haversine_km
+from astrolabe.halves import tune_mask
 from astrolabe.hexmap import Base, cell_area_km2, num_cells
-from astrolabe.sources import (EVERYDAY_PROMPTS, MAP_SOURCES, ROAD_PROMPTS, describe_text, load_text_clues,
-                               source_maps, streetclip_clue)
+from astrolabe.sources import EVERYDAY_PROMPTS, MAP_SOURCES, ROAD_PROMPTS, describe_text, load_text_clues, source_maps, streetclip_clue
 from astrolabe.why import explain_photo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,6 +83,8 @@ def main() -> None:
     args = ap.parse_args()
 
     model = FusionModel.load(RESULTS / "fusion_model.json")
+    f = RESULTS / "confidence.json"
+    correction = json.loads(f.read_text(encoding="utf-8"))["model"] if f.exists() else None
     metrics = json.loads((RESULTS / "fusion_metrics.json").read_text(encoding="utf-8"))
     res = model.raw["res"]
     borders = Borders()
@@ -90,7 +93,7 @@ def main() -> None:
     table = CountryTable(country_cells)
 
     sample = pd.read_csv(ROOT / args.sample, dtype={"id": str})
-    test = sample[sample["id"].map(lambda i: int(i) % 2 == 1)]
+    test = sample[~tune_mask(sample)]
     picks = (test.sample(frac=1.0, random_state=args.seed).drop_duplicates("country")
              .head(args.n).sort_values("country"))
     ids = list(picks["id"])
@@ -122,7 +125,7 @@ def main() -> None:
                  cands[p][3][cands[p][0][r["id"]]]) for p in MAP_SOURCES}
         st = stack(source_maps(c, clues[j], texts[j], model.settings, base, country_cells))
         w = model.weights_for(g[j])
-        why = explain_photo(st, w, table, float(g[j]), model.sources, texts[j])
+        why = explain_photo(st, w, table, float(g[j]), model.sources, texts[j], correction)
         tlat, tlon = float(r["latitude"]), float(r["longitude"])
         maps = {"fused": view(fuse(st, w), tlat, tlon, args.max_cells)}
         for k, name in enumerate(model.sources):
@@ -149,7 +152,7 @@ def main() -> None:
                for v in VIEWS]
     conf_rows = {d: metrics["datasets"][d][used]["country_by_confidence"] for d in ("osv5m", "im2gps3k")}
     data = {"res": res, "cell_km2": round(cell_area_km2(res)), "n_cells": num_cells(res),
-            "n_test": int((~sample["id"].map(lambda i: int(i) % 2 == 0)).sum()),
+            "n_test": len(test),
             "views": [{"id": v, "label": LABELS[v]} for v in VIEWS], "summary": summary,
             "everyday": {"fused": every[used]["times_blind"], "best_single": max(
                 every[v]["times_blind"] for v in VIEWS if v != "fused"),

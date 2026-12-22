@@ -1,5 +1,7 @@
 # Astrolabe
 
+[![checks](https://github.com/alexxu2027/astrolabe/actions/workflows/checks.yml/badge.svg)](https://github.com/alexxu2027/astrolabe/actions/workflows/checks.yml)
+
 Astrolabe guesses where a street-level photo was taken, and it shows its reasoning.
 
 Most geolocation systems give you a pin and nothing else. Astrolabe builds its answer in steps you can inspect:
@@ -19,7 +21,7 @@ Phases 0 to 3 are done (fusion of all models with a road-photo switch, text clue
 | 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | done: PLONK best, GeoScore 3,529, 56% right country, median miss 155 km |
 | 2 | Hexagon map and a static heatmap page | done: PLONK map puts 348x more probability on the true hexagon than an even spread ([results/maps_comparison.md](results/maps_comparison.md), `site/index.html`) |
 | 3 | A second test set of everyday photos (Im2GPS3k); text clues (OCR, script, language) and fusion with per-clue explanations | done: on everyday photos PLONK's Flickr checkpoint leads (median miss 153 km), road-trained models fall behind ([results/comparison_im2gps3k.md](results/comparison_im2gps3k.md)); fusing all models into one map, with a road-photo switch that blends two weight recipes, scores 1,101x blind on road photos and 1,683x on everyday photos (best single model 405x and 1,109x) ([results/fusion_comparison.md](results/fusion_comparison.md)); text clues from OCR built but rarely fire; the page (`site/index.html`) shows the combined map with a plain-English "why" per photo |
-| 4 | Train our own clue models in PyTorch (driving side, bollards, poles, signs, road lines), checked for honesty; then vision-language-model clues | planned |
+| 4 | Train our own clue models in PyTorch (driving side, bollards, poles, signs, road lines), checked for honesty; then vision-language-model clues | in progress: a driving-side model is trained and gets 80% right in countries it never saw (guessing gets 50%; [model card](docs/model_card_drive_side.md)); it is not part of the combined map yet |
 | 5 | Live demo with uploads and privacy safeguards (FastAPI, Docker, ONNX) | planned |
 | 6 | Street-level refinement for New York | |
 
@@ -30,6 +32,8 @@ Each guess is scored by its great-circle distance from the true spot. The report
 - the share of guesses within 1 km (street), 25 km (city), 200 km (region), 750 km (country) and 2,500 km (continent),
 - the median miss in km,
 - the average GeoScore: 5000 × e^(−d / 1492.7) points per image, a GeoGuessr-style score where 5,000 is a perfect guess.
+
+**A caution about the road scores.** 98% of our road test photos are by people who also have photos in OSV-5M's training list, which PLONK's road model and the OSV-5M baseline learned from. For the most active photographers PLONK names the right country 68% of the time; for the 45 photos by photographers it never saw, 7%. That group is small and may be harder, but StreetCLIP and GeoCLIP show no such collapse. So part of the road score is probably recognising who took the photo ([results/photographers.md](results/photographers.md)).
 
 ## Setup
 
@@ -49,7 +53,7 @@ A full run takes minutes per model on an RTX 3050 and about an hour or more per 
 
 ## Privacy
 
-Astrolabe is for places, not for finding people. Faces are blurred before any model sees a photo, the public demo will show only coarse (city-level) answers for uploads, and nothing uploaded is kept.
+Astrolabe is for places, not for finding people. The code now blurs detected faces before any model sees a photo. **The Phase 1 to 3 results above were made before that**, on photos as they were, and will be replaced by a rerun. The face finder is not perfect: in a check by eye of 144 everyday photos, 4 still had a recognisable face, and a search for sideways faces was added because of it. The public demo will show only coarse (city-level) answers for uploads, and nothing uploaded is kept.
 
 ## Data and credits
 

@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader, WeightedRandomSampler
 from torch.utils.tensorboard import SummaryWriter
 
 from astrolabe.driveside import DriveSide, held_out_countries, left_logit, load_manifest, split, to_input, weights
+from astrolabe.pins import MODELS
 from astrolabe.trainset import BIG
 
 
@@ -79,7 +80,9 @@ def main(cfg: DictConfig) -> None:
     opts = dict(num_workers=cfg.workers, pin_memory=device == "cuda")
     eval_loaders = {k: DataLoader(mk(d, False), batch_size=cfg.batch, **opts) for k, d in evals.items()}
 
-    model = timm.create_model(cfg.model, pretrained=True, num_classes=1, drop_path_rate=0.1)
+    hub = f"timm/{cfg.model}"
+    model = timm.create_model(cfg.model, pretrained=True, num_classes=1, drop_path_rate=0.1,
+                              pretrained_cfg_overlay={"hf_hub_id": f"{hub}@{MODELS[hub]}"})
     model = model.to(device, memory_format=torch.channels_last)
     head = [p for n, p in model.named_parameters() if n.startswith("head")]
     body = [p for n, p in model.named_parameters() if not n.startswith("head")]
@@ -124,15 +127,15 @@ def main(cfg: DictConfig) -> None:
             step += 1
             seen += torch.stack([loss.detach(), ((logit > 0) == (y > 0.5)).float().mean()])
             if i % 50 == 0:
-                l, a = (seen / 50).tolist()
-                if not math.isfinite(l):
+                mean_loss, a = (seen / 50).tolist()
+                if not math.isfinite(mean_loss):
                     raise SystemExit("loss is not finite")
                 rate = 50 * cfg.batch / (time.time() - t)
-                tb.add_scalar("train/loss", l, step)
+                tb.add_scalar("train/loss", mean_loss, step)
                 tb.add_scalar("train/accuracy", a, step)
                 tb.add_scalar("train/photos_per_second", rate, step)
                 if i % 250 == 0 or cfg.max_steps:
-                    print(f"epoch {epoch} step {i}/{steps} loss {l:.3f} acc {a:.3f} {rate:.0f} photos/s "
+                    print(f"epoch {epoch} step {i}/{steps} loss {mean_loss:.3f} acc {a:.3f} {rate:.0f} photos/s "
                           f"{torch.cuda.max_memory_allocated() / 1e9:.1f} GB", flush=True)
                 seen.zero_()
                 t = time.time()

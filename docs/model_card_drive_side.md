@@ -27,4 +27,4 @@ Many photos show no usable road, so confidence matters: the surest half of its a
 - The ten countries' scores were printed after every pass. No choice was made from them, but they are no longer a fresh test.
 - Confidence is not calibrated yet, and it still answers when no road is visible.
 - Some sure mistakes are on wide or one-way roads, or where a parked or overtaking vehicle is on the unusual side.
-- Not tested on everyday (non-road) photos.
+- **Close to guessing on everyday photos:** 53% right on 400 of them, in a reviewer's quick check on 2026-12-22 that hasn't been repeated. A quarter of those photos are upright, a shape it hardly saw in training. The page must not mention driving side for them.

@@ -18,7 +18,7 @@ def compare(ds: str, clue: str, tries: int) -> dict:
             for tag in ("", f"_{clue}"))
     m = a.merge(b, on="id", suffixes=("_before", "_after"), validate="one_to_one")
     assert len(m) == len(a) == len(b), "the two runs scored different photos"
-    return gain(m["log_score_before"], m["log_score_after"], m["country_before"], tries)
+    return gain(m["log_score_before"], m["log_score_after"], m["country_before"], m["photographer_before"], tries)
 
 
 if __name__ == "__main__":

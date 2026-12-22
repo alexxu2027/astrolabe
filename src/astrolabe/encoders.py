@@ -9,21 +9,23 @@ One forward pass yields both, so each image is encoded once.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 import torch
 from PIL import Image
 
+from .pins import MODELS
+
 STREETCLIP_ID = "geolocal/StreetCLIP"
 
 
 class StreetCLIPEncoder:
-    _shared: "StreetCLIPEncoder | None" = None
+    _shared: StreetCLIPEncoder | None = None
 
     @classmethod
-    def shared(cls, device: str | None = None) -> "StreetCLIPEncoder":
+    def shared(cls, device: str | None = None) -> StreetCLIPEncoder:
         if cls._shared is None:
             cls._shared = cls(device)
         return cls._shared
@@ -32,8 +34,8 @@ class StreetCLIPEncoder:
         from transformers import CLIPModel, CLIPProcessor
 
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = CLIPModel.from_pretrained(STREETCLIP_ID).to(self.device).eval()
-        self.processor = CLIPProcessor.from_pretrained(STREETCLIP_ID)
+        self.model = CLIPModel.from_pretrained(STREETCLIP_ID, revision=MODELS[STREETCLIP_ID]).to(self.device).eval()
+        self.processor = CLIPProcessor.from_pretrained(STREETCLIP_ID, revision=MODELS[STREETCLIP_ID])
         self.cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
     @torch.no_grad()
@@ -106,10 +108,10 @@ class DinoV2Encoder:
     scripts/check_dinov2.py compares the two on real images.
     """
 
-    _shared: "DinoV2Encoder | None" = None
+    _shared: DinoV2Encoder | None = None
 
     @classmethod
-    def shared(cls, device: str | None = None) -> "DinoV2Encoder":
+    def shared(cls, device: str | None = None) -> DinoV2Encoder:
         if cls._shared is None:
             cls._shared = cls(device)
         return cls._shared
@@ -118,7 +120,7 @@ class DinoV2Encoder:
         from transformers import AutoModel
 
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = AutoModel.from_pretrained(DINOV2_ID).to(self.device).eval()
+        self.model = AutoModel.from_pretrained(DINOV2_ID, revision=MODELS[DINOV2_ID]).to(self.device).eval()
         self.cache: dict[str, np.ndarray] = {}
 
     @torch.no_grad()

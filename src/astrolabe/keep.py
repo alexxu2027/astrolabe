@@ -14,23 +14,30 @@ MAX_LOSS = 0.01  # on the kind of photo the clue isn't meant for
 DRAWS = 10_000
 
 
-def gain(before, after, countries, tries: int = 1, seed: int = 0) -> dict:
-    """Mean gain, and its range when whole countries are redrawn.
+def gain(before, after, countries, photographers, tries: int = 1, seed: int = 0) -> dict:
+    """Mean gain and its range.
 
-    Photos from one country tend to gain or lose together, so redrawing single
-    photos would make the range too narrow. The range is 95% for a clue's first
-    version and widens with each further version tried (Bonferroni).
+    Photos from one country, or by one photographer, tend to gain or lose
+    together, so redrawing single photos would make the range too narrow. Whole
+    countries are redrawn, then whole photographers, and the range covers both.
+    It is 95% for a clue's first version and widens with each further version tried (Bonferroni).
     """
     d = np.asarray(after, float) - np.asarray(before, float)
     if not np.isfinite(d).all():
         raise ValueError("scores must be finite")
-    _, idx = np.unique(np.asarray(countries), return_inverse=True)
-    total, n = np.bincount(idx, weights=d), np.bincount(idx)
-    draw = np.random.default_rng(seed).integers(len(n), size=(DRAWS, len(n)))
-    means = total[draw].sum(1) / n[draw].sum(1)
-    a = 0.05 / tries / 2
-    return {"gain": float(d.mean()), "low": float(np.quantile(means, a)), "high": float(np.quantile(means, 1 - a)),
-            "photos": len(d), "countries": len(n), "tries": tries}
+    a, ends = 0.05 / tries / 2, []
+    for groups in (countries, photographers):
+        _, idx = np.unique(np.asarray(groups), return_inverse=True)
+        total, n = np.bincount(idx, weights=d), np.bincount(idx)
+        rng = np.random.default_rng(seed)
+        means = []
+        for _ in range(DRAWS // 500):  # in batches, to keep memory small
+            draw = rng.integers(len(n), size=(500, len(n)))
+            means.append(total[draw].sum(1) / n[draw].sum(1))
+        ends.append(np.quantile(np.concatenate(means), [a, 1 - a]))
+    return {"gain": float(d.mean()), "low": float(min(e[0] for e in ends)), "high": float(max(e[1] for e in ends)),
+            "photos": len(d), "countries": len(np.unique(countries)), "photographers": len(np.unique(photographers)),
+            "tries": tries}
 
 
 def keep(target: dict, other: dict) -> tuple[bool, list[str]]:

@@ -7,8 +7,9 @@ these candidates onto the hexagon grid; the top candidate is the point guess.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol, Sequence
+from typing import Protocol
 
 import numpy as np
 from PIL import Image

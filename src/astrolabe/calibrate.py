@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import numpy as np
 
-Z95 = 1.96
-
 
 def sigmoid(x):
     return 1.0 / (1.0 + np.exp(-np.asarray(x, float)))
@@ -47,27 +45,25 @@ def calibration_gap(conf, ok, **kw) -> float:
     return sum(b["photos"] * abs(b["said"] - b["right"]) for b in r) / sum(b["photos"] for b in r)
 
 
-def low_end(right: int, n: int) -> float:
-    """Low end of the 95% range for a share (Wilson)."""
-    if n == 0:
-        return 0.0
-    p, z2 = right / n, Z95**2
-    return (p + z2 / (2 * n) - Z95 * np.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n)
+def _inputs(conf, road_like) -> np.ndarray:
+    p = np.clip(np.asarray(conf, float), 1e-4, 1 - 1e-4)
+    return np.column_stack([np.log(p / (1 - p)), np.broadcast_to(np.asarray(road_like, float), p.shape)])
 
 
-def threshold_for(conf, ok, target: float, min_photos: int = 50) -> float | None:
-    """The lowest confidence above which answers are right at least `target` of the time.
+def fit_confidence(conf, road_like, ok, weights=None) -> dict:
+    """A smooth curve (logistic regression) from the map's confidence to how often it is really right.
 
-    Uses the low end of the range, so a lucky handful of photos can't set the
-    bar, and needs every higher bar with enough photos to pass too. None if no bar does.
+    How road-like the photo looks is an input too, because the map can be too
+    sure on one kind of photo and not the other. Three numbers are fitted.
     """
-    order = np.argsort(-np.asarray(conf, float), kind="stable")
-    c, o = np.asarray(conf, float)[order], np.asarray(ok, bool)[order]
-    right, best = np.cumsum(o), None
-    for i in range(min_photos - 1, len(c)):
-        if i + 1 < len(c) and c[i + 1] == c[i]:
-            continue  # a bar can't split equal confidences
-        if low_end(int(right[i]), i + 1) < target:
-            break
-        best = float(c[i])
-    return best
+    from sklearn.linear_model import LogisticRegression
+
+    m = LogisticRegression().fit(_inputs(conf, road_like), np.asarray(ok, bool), sample_weight=weights)
+    if m.coef_[0, 0] <= 0:
+        raise ValueError("surer answers are not right more often; the confidence can't be used")
+    return {"intercept": float(m.intercept_[0]), "confidence": float(m.coef_[0, 0]), "road_like": float(m.coef_[0, 1])}
+
+
+def corrected(conf, road_like, model: dict) -> np.ndarray:
+    """The map's confidence, corrected so that "80%" is right about 80% of the time."""
+    return sigmoid(model["intercept"] + _inputs(conf, road_like) @ [model["confidence"], model["road_like"]])

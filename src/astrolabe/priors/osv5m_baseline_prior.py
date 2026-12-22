@@ -16,14 +16,15 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 import torch
 from PIL import Image
 
+from ..pins import MODELS
 from .base import PriorOutput
 
 REPO_DIR = Path(__file__).resolve().parents[3] / "data" / "vendor" / "osv5m"
@@ -70,10 +71,10 @@ class OSV5MBaselinePrior:
 
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.top_k = top_k
-        cfg = json.loads(Path(hf_hub_download(HF_ID, "config.json")).read_text())
+        cfg = json.loads(Path(hf_hub_download(HF_ID, "config.json", revision=MODELS[HF_ID])).read_text())
         with _in_repo():
             model = instantiate(OmegaConf.create(cfg["model"]))
-        state = torch.load(hf_hub_download(HF_ID, "pytorch_model.bin"), map_location="cpu", weights_only=True)
+        state = torch.load(hf_hub_download(HF_ID, "pytorch_model.bin", revision=MODELS[HF_ID]), map_location="cpu", weights_only=True)
         state = {k[len("model."):]: v for k, v in state.items() if k.startswith("model.")}
         # transformers 5 dropped the `vision_model.` level inside CLIPVisionModel.
         own = model.state_dict()

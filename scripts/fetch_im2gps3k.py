@@ -25,6 +25,8 @@ from pathlib import Path
 import pandas as pd
 from huggingface_hub import hf_hub_download
 
+from astrolabe.pins import DATA
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "im2gps3k"
 IMAGES = OUT / "images"
@@ -33,8 +35,9 @@ IMAGES = OUT / "images"
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     zip_path = hf_hub_download("MatchaMacchiato/img2gps3k", "im2gps3ktest.zip", repo_type="dataset",
-                               local_dir=OUT / "_download")
-    csv_path = hf_hub_download("Jia-py/G3-checkpoint", "im2gps3k_places365.csv", local_dir=OUT / "_download")
+                               local_dir=OUT / "_download", revision=DATA["MatchaMacchiato/img2gps3k"])
+    csv_path = hf_hub_download("Jia-py/G3-checkpoint", "im2gps3k_places365.csv", local_dir=OUT / "_download",
+                               revision=DATA["Jia-py/G3-checkpoint"])
 
     IMAGES.mkdir(exist_ok=True)
     n = 0

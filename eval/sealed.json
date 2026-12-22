@@ -6,5 +6,16 @@
     "seed": 2026,
     "sha256": "bc7851fe30ee0b3d88d18a0b1e70ed5a453eb14fcbba6b7abdf4ba93192443e9",
     "opened": []
+  },
+  "sealed_everyday": {
+    "photos": 1658,
+    "countries": 204,
+    "max_per_country": 15,
+    "seed": 2026,
+    "photographers": 1148,
+    "taken_from": "2024-06-01",
+    "taken_to": "2026-12-22",
+    "sha256": "48e748e62c8504c054204f6558d6538008c73694fce7cc1e34d2bef074b3c41b",
+    "opened": []
   }
 }

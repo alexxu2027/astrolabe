@@ -4,7 +4,7 @@ A map is built from a prior's candidates (scripts/build_candidates.py) with
 two settings: the kernel bandwidth (how far each candidate's weight spreads)
 and the background share (spread evenly over Earth so nothing is zero).
 
-The sample is split in two by image id. Settings are chosen on the "tune"
+The sample is split in two by photographer (astrolabe.halves). Settings are chosen on the "tune"
 half by the log score, then every number in the report comes from the other
 "test" half, so the choice can't flatter the results.
 
@@ -32,14 +32,13 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
 
-import zlib
-
 import h3
 import numpy as np
 import pandas as pd
 
 from astrolabe.datasets import CANDIDATES as CAND
 from astrolabe.geo import haversine_km
+from astrolabe.halves import tune_mask
 from astrolabe.hexmap import Base, HexMap, cell_area_km2, from_points, num_cells
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,12 +48,6 @@ LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseli
           "geoclip": "GeoCLIP"}
 BANDWIDTHS_KM = [25, 50, 100, 200, 400]
 BACKGROUNDS = [0.001, 0.01, 0.03, 0.1, 0.3, 0.5]
-
-
-def is_tune(image_id: str) -> bool:
-    """The tune/test split. Numeric ids (OSV-5M): even = tune, as in Phase 2.
-    Other ids (Im2GPS3k file names): a fixed hash of the id."""
-    return int(image_id) % 2 == 0 if image_id.isdigit() else zlib.crc32(image_id.encode()) % 2 == 0
 
 
 def one_image(args, res: int, bandwidth_km: float, base: Base) -> dict:
@@ -126,11 +119,12 @@ def main() -> None:
         base = Base(args.res)
     out_tag = ds.tag + ("_land" if args.base == "land" else "")
 
-    truth = pd.read_csv(ds.sample, dtype={"id": str}).set_index("id")
+    truth = pd.read_csv(ds.sample, dtype={"id": str})
+    truth = truth.assign(tune=tune_mask(truth)).set_index("id")
     report = {}
     settings = {"res": args.res, "dataset": ds.name, "base": args.base,
                 "sea_share": args.sea_share if args.base == "land" else None,
-                "split": "tune = even numeric id or even crc32 of the id; test = the rest"}
+                "split": "whole photographers in one half (astrolabe.halves)"}
     for name in PRIORS:
         f = CAND / f"{name}{ds.tag}.npz"
         if not f.exists():
@@ -139,7 +133,7 @@ def main() -> None:
         d = np.load(f, allow_pickle=False)
         ids = [str(i) for i in d["ids"]]
         t = truth.loc[ids]
-        tune = np.array([is_tune(i) for i in ids])
+        tune = t["tune"].to_numpy()
         jobs = list(zip(d["lats"], d["lons"], d["weights"], t["latitude"], t["longitude"]))
 
         per_bw = {}

@@ -12,6 +12,8 @@ from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
+from astrolabe.pins import DATA
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "osv5m"
 
@@ -22,11 +24,11 @@ def main() -> None:
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
 
-    csv_path = hf_hub_download("osv5m/osv5m", "test.csv", repo_type="dataset", local_dir=OUT)
+    csv_path = hf_hub_download("osv5m/osv5m", "test.csv", repo_type="dataset", local_dir=OUT, revision=DATA["osv5m/osv5m"])
     print("labels:", csv_path)
 
     zip_path = hf_hub_download(
-        "osv5m/osv5m", f"images/test/{args.shard}.zip", repo_type="dataset", local_dir=OUT
+        "osv5m/osv5m", f"images/test/{args.shard}.zip", repo_type="dataset", local_dir=OUT, revision=DATA["osv5m/osv5m"]
     )
     print("shard:", zip_path)
 

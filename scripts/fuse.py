@@ -45,17 +45,35 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from score_maps import BACKGROUNDS, is_tune  # noqa: E402
+from score_maps import BACKGROUNDS  # noqa: E402
 
 from astrolabe.borders import Borders  # noqa: E402
-from astrolabe.datasets import CACHE, CANDIDATES as CAND  # noqa: E402
-from astrolabe.fusion import (CountryTable, Gate, Pool, Stack, blend, country_map, explain, fuse,  # noqa: E402
-                              gated, stack)
+from astrolabe.datasets import CACHE  # noqa: E402
+from astrolabe.datasets import CANDIDATES as CAND  # noqa: E402
+from astrolabe.fusion import CountryTable, Gate, Pool, Stack, blend, compact, country_map, explain, fuse, gated, stack  # noqa: E402
 from astrolabe.geo import haversine_km  # noqa: E402
+from astrolabe.halves import photographers, tune_mask  # noqa: E402
 from astrolabe.hexmap import Base, cell_area_km2, num_cells  # noqa: E402
-from astrolabe.sources import (CLUE_MASS, CLUE_MAX, EVERYDAY_PROMPTS, IMAGE_SOURCES, LABELS,  # noqa: E402
-                               MAP_SOURCES, PLACE_BANDWIDTH_KM, ROAD_PROMPTS, SOURCES, TEXT_SOURCES,
-                               TRAINED_SOURCES, describe_text, enable, load_side_clues, load_text_clues, source_maps, streetclip_clue, text_map)
+from astrolabe.sources import (  # noqa: E402
+    CLUE_MASS,
+    CLUE_MAX,
+    EVERYDAY_PROMPTS,
+    IMAGE_SOURCES,
+    LABELS,
+    MAP_SOURCES,
+    PLACE_BANDWIDTH_KM,
+    ROAD_PROMPTS,
+    SOURCES,
+    TEXT_SOURCES,
+    TRAINED_SOURCES,
+    describe_text,
+    enable,
+    load_side_clues,
+    load_text_clues,
+    source_maps,
+    streetclip_clue,
+    text_map,
+)
 
 RESULTS = ROOT / "results"
 OUT = RESULTS  # where this run writes; changed by --clue
@@ -84,7 +102,7 @@ def build_stack(job):
     """Only what weight tuning needs: log probabilities (float32), row counts, the true row."""
     tlat, tlon = job[2], job[3]
     st = stack(_maps(job))
-    return st.logp.astype(np.float32), st.counts, st.row_of(h3.latlng_to_cell(tlat, tlon, RES))
+    return compact(st.logp.astype(np.float32), st.counts, st.row_of(h3.latlng_to_cell(tlat, tlon, RES)))
 
 
 def score_photo(job):
@@ -178,23 +196,25 @@ def balanced_acc(g, y) -> float:
     return float(0.5 * (np.mean(g[y == 1] > 0.5) + np.mean(g[y == 0] <= 0.5)))
 
 
-def _folds(n: int, k: int = 5) -> np.ndarray:
-    return np.random.default_rng(0).permutation(n) % k
+def _folds(who, k: int = 5) -> np.ndarray:
+    """A fold per photo, with all of a photographer's photos in the same one."""
+    names, idx = np.unique(np.asarray(who), return_inverse=True)
+    return (np.random.default_rng(0).permutation(len(names)) % k)[idx]
 
 
-def out_of_fold(x, y, l2, normalize) -> np.ndarray:
-    """Switch outputs for each tune photo from a switch fitted without that photo (5 folds)."""
-    f = _folds(len(y))
+def out_of_fold(x, y, l2, normalize, who) -> np.ndarray:
+    """Switch outputs for each tune photo from a switch fitted without its photographer (5 folds)."""
+    f = _folds(who)
     g = np.empty(len(y))
     for k in range(5):
         g[f == k] = Gate.fit(x[f != k], y[f != k], l2=l2, normalize=normalize).prob(x[f == k])
     return g
 
 
-def pick_l2(x, y, normalize) -> float:
+def pick_l2(x, y, normalize, who) -> float:
     """Penalty with the best balanced 5-fold log loss on the tune photos."""
     def loss(l2):
-        g = np.clip(out_of_fold(x, y, l2, normalize), 1e-6, 1 - 1e-6)
+        g = np.clip(out_of_fold(x, y, l2, normalize, who), 1e-6, 1 - 1e-6)
         ll = -(y * np.log(g) + (1 - y) * np.log(1 - g))
         return 0.5 * (ll[y == 1].mean() + ll[y == 0].mean())
     return min([1.0, 10.0, 100.0, 1000.0, 10000.0], key=loss)
@@ -242,9 +262,9 @@ def main() -> None:
         ids = [str(i) for i in cands["plonk"]["ids"]]
         for n in MAP_SOURCES:
             assert [str(i) for i in cands[n]["ids"]] == ids, f"{n}{ds.tag}: photo order differs"
+        sample = sample.assign(tune=tune_mask(sample), photographer=photographers(sample))
         truth = sample.set_index("id").loc[ids].reset_index()
         truth["border_country"] = borders.country_of(truth.latitude, truth.longitude)
-        truth["tune"] = [is_tune(i) for i in ids]
 
         prior = StreetCLIPPrior(CountryLookup(ROOT / "data" / "osv5m" / "test.csv", exclude_ids=sample["id"]))
         prior.encoder.load_cache(CACHE / f"streetclip_{ds.sample.stem}.npz")
@@ -304,7 +324,7 @@ def main() -> None:
                 per_d[d] = np.array(list(ex.map(clue_true_prob, jobs, chunksize=50))) if jobs else np.zeros((0, 2))
             n_fired = sum(len(v) for v in per_d.values())
 
-            def clue_score(b):
+            def clue_score(b, per_d=per_d):
                 return np.mean([np.mean(np.log((1 - b) * v[:, 0] + b * v[:, 1])) for v in per_d.values() if len(v)])
 
             settings[name] = {"background": max(BACKGROUNDS, key=clue_score) if n_fired else 0.1,
@@ -350,11 +370,12 @@ def main() -> None:
     X = {"learned": np.concatenate([data[d]["emb"][tune_x[d]] for d in DATASETS]),
          "zero-shot": np.concatenate([data[d]["zs"][tune_x[d]] for d in DATASETS])[:, None]}
     y = np.concatenate([np.full(tune_x[d].sum(), 1.0 if d == "osv5m" else 0.0) for d in DATASETS])
+    who = np.concatenate([data[d]["truth"]["photographer"].to_numpy()[tune_x[d]] for d in DATASETS])
     gates, g_tune = {}, {}
     for name, x in X.items():
         norm = name == "learned"
-        l2 = pick_l2(x, y, norm) if norm else 1e-3
-        g_tune[name] = out_of_fold(x, y, l2, norm)
+        l2 = pick_l2(x, y, norm, who) if norm else 1e-3
+        g_tune[name] = out_of_fold(x, y, l2, norm, who)
         gates[name] = Gate.fit(x, y, l2=l2, normalize=norm)
         print(f"switch {name}: l2 {l2}, tune out-of-fold balanced accuracy {balanced_acc(g_tune[name], y):.3f}")
     g_tune["constant"] = np.full(len(y), 0.5)
@@ -387,7 +408,8 @@ def main() -> None:
     # road photos. The zero-shot switch (two text prompts, 2 fitted numbers) can't learn camera or
     # compression quirks, and got all of those right. Real uploads won't come from either test set.
     chosen = "zero-shot"
-    print("chosen switch:", chosen, "(by design; learned would be", max(["learned", "zero-shot"], key=lambda n: tune_obj[n]), "by tune score)")
+    best = max(["learned", "zero-shot"], key=lambda n: tune_obj[n])
+    print("chosen switch:", chosen, f"(by design; {best} is best by tune score)")
     # What each source adds to the switched system: drop it from both recipes and refit.
     gp = gated_pool(g_tune[chosen])
     ablations = {}
@@ -420,7 +442,7 @@ def main() -> None:
                 for n, g in g_test.items() if n != "hard"}
             # Local only (data/ is gitignored): per-photo switch values, for checking by eye.
             pd.DataFrame({"id": tt.id, "path": tt.path, "g_learned": g_test["learned"], "g_zero_shot": g_test["zero-shot"]}
-                         ).to_csv(ROOT / "data" / f"switch_scores_{d}.csv", index=False)
+                         ).to_csv(CAND.parent / f"switch_scores_{d}.csv", index=False)
             base_sets = eye + [weights["one system"], weights[f"tuned on {d} only"]]
             # A few explained answers on road photos (OSV-5M images are CC-BY-SA; Im2GPS3k are not ours to show).
             shown = set(np.random.default_rng(3).choice(test_idx, size=min(8, len(test_idx)), replace=False)) \
@@ -450,6 +472,7 @@ def main() -> None:
             tune_rows = [r[0] for r in ex.map(score_photo, tune_jobs, chunksize=10)]
             test_rows = [r[n_img + 2 + variants.index(chosen)] for r in per]
             pd.concat([pd.DataFrame({"id": t.id[idx].to_numpy(), "half": half, "country": t.border_country[idx].to_numpy(),
+                                     "photographer": t.photographer[idx].to_numpy(),
                                      "road_like": g, "log_score": [np.log(r["p"]) for r in rows],
                                      "guess": [r["country"] for r in rows], "conf": [r["conf"] for r in rows]})
                        for half, idx, g, rows in (("tune", tune_idx, g_t, tune_rows),
@@ -508,7 +531,7 @@ def write_report(report: dict, examples: list) -> None:
              "where g is the switch's probability that the photo looks like a road photo. Everything is chosen on "
              "the tune halves of both test sets (each counting equally); every number below is from the test "
              "halves. Land background. Right country uses real borders for the truth on both sets.", "",
-             f"Switch used: **{chosen}** ({'a classifier on the StreetCLIP image embedding' if chosen == 'learned' else 'zero-shot: StreetCLIP similarity to road prompts minus everyday prompts, with 2 fitted numbers'}). "
+             f"Switch used: **{chosen}** ({'a classifier on the StreetCLIP image embedding' if chosen == 'learned' else 'zero-shot: StreetCLIP similarity to road prompts minus everyday prompts, with 2 fitted numbers'}). "  # noqa: E501
              "The learned switch scores slightly higher here but, checked by eye, recognises the two test sets "
              "(camera, compression) rather than the scene, so it would misjudge real uploads; see HANDOFF.md. "
              "Tune-half log score: " + ", ".join(

@@ -10,13 +10,14 @@ geoclip/train/dataloader.py, which its package never imports, so nothing breaks.
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
 
+from ..pins import folder
 from .base import PriorOutput
 
 
@@ -29,7 +30,7 @@ class GeoCLIPPrior:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.top_k = top_k
         self.batch_size = batch_size
-        self.model = GeoCLIP().to(self.device).eval()
+        self.model = GeoCLIP(clip_path=folder("openai/clip-vit-large-patch14")).to(self.device).eval()
 
         with torch.no_grad():
             gallery = self.model.gps_gallery.to(self.device)

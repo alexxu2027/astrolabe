@@ -64,7 +64,10 @@ def _one(job) -> tuple:
 def download(shard: str) -> str:
     from huggingface_hub import hf_hub_download
 
-    return hf_hub_download("osv5m/osv5m", f"images/train/{shard}.zip", repo_type="dataset", local_dir=RAW)
+    from astrolabe.pins import DATA
+
+    return hf_hub_download("osv5m/osv5m", f"images/train/{shard}.zip", repo_type="dataset", local_dir=RAW,
+                           revision=DATA["osv5m/osv5m"])
 
 
 def build(shard: str, zip_path: str, labels: pd.DataFrame, args) -> None:

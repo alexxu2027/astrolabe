@@ -5,7 +5,7 @@ import h3
 import numpy as np
 import pytest
 
-from astrolabe.calibrate import calibration_gap, fit_temperature, reliability, sigmoid, threshold_for
+from astrolabe.calibrate import calibration_gap, corrected, fit_confidence, fit_temperature, reliability, sigmoid
 from astrolabe.fusion import CountryTable, explain, fuse, stack
 from astrolabe.hexmap import Base
 from astrolabe.sources import side_clue, text_map
@@ -67,6 +67,34 @@ def test_confidence_bars():
     ok = rng.random(len(conf)) < conf
     assert calibration_gap(conf, ok) < 0.02 < calibration_gap(np.sqrt(conf), ok)
     assert sum(b["photos"] for b in reliability(conf, ok)) == len(conf)
-    assert threshold_for(conf, ok, 0.8) == pytest.approx(0.6, abs=0.05)  # above 0.6 the average is 0.8
-    assert threshold_for(conf, np.zeros(len(conf), bool), 0.5) is None
-    assert threshold_for([0.9] * 10, [True] * 10, 0.5) is None  # too few photos
+
+
+def test_confidence_curve_fixes_an_overconfident_map():
+    rng = np.random.default_rng(1)
+    true, road = rng.normal(0, 1.5, 20_000), rng.integers(0, 2, 20_000)
+    ok = rng.random(len(true)) < sigmoid(true)
+    said = sigmoid(2 * true + road)  # too sure, and more so on road photos
+    fixed = corrected(said, road, fit_confidence(said, road, ok))
+    assert calibration_gap(fixed, ok) < 0.02 < calibration_gap(said, ok)
+    assert calibration_gap(fixed[road == 1], ok[road == 1]) < 0.03
+    with pytest.raises(ValueError):
+        fit_confidence(said, road, ~ok)
+
+
+def test_merging_equal_rows_changes_no_score():
+    from astrolabe.fusion import Pool, Stack, compact, country_map
+
+    maps = [country_map({"FR": 0.7, "GB": 0.3}, CELLS, 0.05, BASE), side(2.0)[1]]
+    st = stack(maps)
+    a, b, rows = [], [], []
+    for cell in [*CELLS["GB"], *CELLS["AQ"], h3.latlng_to_cell(0, -140, 3)]:
+        r = st.row_of(cell)
+        lp, n, r2 = compact(st.logp, st.counts, r)
+        a.append(st)
+        b.append(Stack(cells=None, tiers=None, logp=lp, counts=n, base=BASE))
+        rows.append((r, r2))
+        assert n.sum() == st.counts.sum() and (lp[r2] == st.logp[r]).all()
+    w = [0.8, 0.6]
+    before, after = Pool(a, [r for r, _ in rows]), Pool(b, [r for _, r in rows])
+    np.testing.assert_allclose(after.log_scores(w), before.log_scores(w))
+    np.testing.assert_allclose(after.objective(np.array(w))[1], before.objective(np.array(w))[1])

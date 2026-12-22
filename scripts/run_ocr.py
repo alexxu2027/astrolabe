@@ -60,7 +60,8 @@ def main() -> None:
 
     import easyocr
 
-    from astrolabe.datasets import OCR as OUT, Photos, get
+    from astrolabe.datasets import OCR as OUT
+    from astrolabe.datasets import Photos, get
     ds = get(args.dataset)
     photos = Photos(ds)
     sample = pd.read_csv(ds.sample, dtype={"id": str})

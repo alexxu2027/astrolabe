@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from astrolabe.faces import BLOCKS, MARGIN, blur_boxes
+from astrolabe.faces import BLOCKS, MARGIN, blur_boxes, unturn
 
 
 def noise(size=(200, 160)):
@@ -78,3 +78,12 @@ def test_no_script_opens_evaluation_photos_directly():
     for f in (Path(__file__).parents[1] / "scripts").glob("*.py"):
         if f.name not in allowed:
             assert "Image.open" not in f.read_text(encoding="utf-8"), f.name
+
+
+@pytest.mark.parametrize("quarter", [1, 3])
+def test_boxes_from_a_turned_photo_land_in_the_right_place(quarter):
+    a = np.zeros((60, 100), np.uint8)
+    a[10:25, 70:90] = 1  # left 70, top 10, width 20, height 15
+    ys, xs = np.nonzero(np.rot90(a, quarter))
+    b = np.array([[xs.min(), ys.min(), np.ptp(xs) + 1, np.ptp(ys) + 1, 0.9]], float)
+    assert unturn(b, quarter, 100, 60).tolist() == [[70, 10, 20, 15, 0.9]]

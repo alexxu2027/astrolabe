@@ -29,8 +29,10 @@ def main() -> None:
     official = torch.load(dest, map_location="cpu", weights_only=True)
 
     from transformers import AutoModel
+
     from astrolabe.encoders import DINOV2_ID
-    hf = AutoModel.from_pretrained(DINOV2_ID).state_dict()
+    from astrolabe.pins import MODELS
+    hf = AutoModel.from_pretrained(DINOV2_ID, revision=MODELS[DINOV2_ID]).state_dict()
 
     # Official name -> Hugging Face name, for a spread of layers.
     pairs = {

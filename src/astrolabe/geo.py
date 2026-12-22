@@ -39,7 +39,7 @@ def summarize(dist_km) -> dict:
     if d.size == 0:
         raise ValueError("no distances to summarize")
     out = {"n": int(d.size)}
-    for name, km in THRESHOLDS_KM.items():
+    for km in THRESHOLDS_KM.values():
         out[f"within_{km}km"] = float(np.mean(d <= km))
     out["median_km"] = float(np.median(d))
     out["mean_km"] = float(np.mean(d))

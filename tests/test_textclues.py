@@ -54,6 +54,7 @@ def test_web_endings_and_phones():
     assert tc.web_phone_countries(["+1 212 555"]) == ["US"]  # +1 spans many countries: main one kept
 
 
+@pytest.mark.skipif(not tc.GEONAMES.exists(), reason="needs data/geonames")
 def test_capture_watermarks_are_dropped():
     boxes = [{"text": "Fotot är insamlat av Motormännen (www.motormannen.se)", "conf": 0.9}]
     assert tc.clues_for_photo(boxes)["web_phone"] is None

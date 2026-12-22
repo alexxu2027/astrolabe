@@ -158,6 +158,7 @@ def test_likelihood_map_ignores_country_size():
 
 def test_fusion_model_file_round_trip(tmp_path):
     import json
+
     from astrolabe.fusion import FusionModel, Gate
     gate = Gate.fit(np.array([[-1.0], [-0.5], [0.5], [1.0]]), np.array([0, 0, 1, 1.0]), l2=1e-3, normalize=False)
     d = {"sources": ["a", "b"], "settings": {}, "recipes": {"road": [1.0, 0.0], "everyday": [0.0, 2.0]},

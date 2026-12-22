@@ -16,12 +16,14 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw
 
+from .pins import MODELS
+
 REPO = "opencv/face_detection_yunet"
-REVISION = "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310"
 FILE = "face_detection_yunet_2023mar.onnx"
 
 MIN_SCORE = 0.6  # lower than YuNet's default 0.9: a needless blur costs less than a missed face
 LONG_SIDES = (640, 1600)  # search sizes: big faces are found at the first, small ones at the second
+TURN_SCORE = 0.7  # for the photo turned on its side: stricter, as hands and signs start to look like faces
 MARGIN = 0.25  # grow each box by this share per side, to cover hair and chin
 BLOCKS = 5  # a face keeps this many colour blocks across
 
@@ -32,17 +34,15 @@ def _detector():
     from huggingface_hub import hf_hub_download
 
     cv2.setNumThreads(1)  # callers run several processes; OpenCV's own threads would fight them
-    path = hf_hub_download(REPO, FILE, revision=REVISION)
+    path = hf_hub_download(REPO, FILE, revision=MODELS[REPO])
     return cv2.FaceDetectorYN.create(path, "", (320, 320), MIN_SCORE, 0.3, 5000)
 
 
-def find_faces(im: Image.Image, long_sides: tuple[int, ...] = LONG_SIDES) -> np.ndarray:
-    """Face boxes in the photo's own pixels: (n, 5) of left, top, width, height, score."""
+def _search(rgb: np.ndarray, long_sides: tuple[int, ...]) -> np.ndarray:
     import cv2
 
-    rgb = np.asarray(im.convert("RGB"))
     h, w = rgb.shape[:2]
-    det, found = _detector(), []
+    det, found = _detector(), [np.zeros((0, 5))]
     for side in long_sides:
         s = side / max(h, w)
         nw, nh = max(1, round(w * s)), max(1, round(h * s))
@@ -54,7 +54,29 @@ def find_faces(im: Image.Image, long_sides: tuple[int, ...] = LONG_SIDES) -> np.
             box[:, [0, 2]] *= w / nw
             box[:, [1, 3]] *= h / nh
             found.append(box)
-    return np.concatenate(found) if found else np.zeros((0, 5))
+    return np.concatenate(found)
+
+
+def find_faces(im: Image.Image, long_sides: tuple[int, ...] = LONG_SIDES, turned: bool = True) -> np.ndarray:
+    """Face boxes in the photo's own pixels: (n, 5) of left, top, width, height, score.
+
+    YuNet misses faces that are lying down or strongly tilted, so with `turned`
+    the photo is also searched on its left and right side.
+    """
+    rgb = np.asarray(im.convert("RGB"))
+    h, w = rgb.shape[:2]
+    found = [_search(rgb, long_sides)]
+    for quarter in (1, 3) if turned else ():
+        b = _search(np.ascontiguousarray(np.rot90(rgb, quarter)), long_sides)
+        b = b[b[:, 4] >= TURN_SCORE]
+        found.append(unturn(b, quarter, w, h))
+    return np.concatenate(found)
+
+
+def unturn(b: np.ndarray, quarter: int, w: int, h: int) -> np.ndarray:
+    """Boxes found on np.rot90(photo, quarter), quarter 1 or 3, moved back onto the w x h photo."""
+    x, y, bw, bh, s = b.T
+    return np.stack([w - y - bh, x, bh, bw, s] if quarter == 1 else [y, h - x - bw, bh, bw, s], axis=1)
 
 
 def blur_boxes(im: Image.Image, boxes: np.ndarray) -> Image.Image:

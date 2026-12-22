@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .calibrate import corrected
 from .countries import country_name
 from .fusion import CountryTable, Stack, explain, fuse
 
@@ -26,13 +27,15 @@ SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": 
                 "Armn": "Armenian", "Ethi": "Ethiopic", "Khmr": "Khmer", "Laoo": "Lao", "Mymr": "Burmese",
                 "Sinh": "Sinhala", "Guru": "Gurmukhi", "Gujr": "Gujarati", "Mlym": "Malayalam"}
 
-CONFIDENT, FAIRLY_SURE = 0.8, 0.5
+CONFIDENT, FAIRLY_SURE = 0.8, 0.5  # for the map's own confidence
+CONFIDENT_CORRECTED, FAIRLY_SURE_CORRECTED = 0.9, 0.7  # for the corrected one (scripts/confidence.py); Alex to confirm
 SIDE_SURE = 0.8  # mention the driving side only when the model is at least this sure
 PUSH_FOR, PUSH_AGAINST = 0.5, -0.3  # pushes are in natural-log units: 0.5 is ~1.6x, -0.3 is ~0.74x
 
 
-def confidence_word(p: float) -> str:
-    return "confident" if p >= CONFIDENT else "fairly sure" if p >= FAIRLY_SURE else "unsure"
+def confidence_word(p: float, is_corrected: bool = False) -> str:
+    high, mid = (CONFIDENT_CORRECTED, FAIRLY_SURE_CORRECTED) if is_corrected else (CONFIDENT, FAIRLY_SURE)
+    return "confident" if p >= high else "fairly sure" if p >= mid else "unsure"
 
 
 def _join(items: list[str]) -> str:
@@ -40,8 +43,11 @@ def _join(items: list[str]) -> str:
 
 
 def explain_photo(st: Stack, weights, table: CountryTable, g: float, sources: list[str],
-                  text: dict | None = None) -> dict:
-    """Everything the page shows about why: the line, plus the parts it was built from."""
+                  text: dict | None = None, correction: dict | None = None) -> dict:
+    """Everything the page shows about why: the line, plus the parts it was built from.
+
+    `correction` is the "model" in results/confidence.json; without it the map's own confidence is shown.
+    """
     w = np.asarray(weights, float)
     fm = fuse(st, w)
     top_cell = str(fm.cells[0])
@@ -56,7 +62,9 @@ def explain_photo(st: Stack, weights, table: CountryTable, g: float, sources: li
         own, own_p = table.top(fuse(st, wk))
         parts.append({"source": name, "weight": float(w[k]), "push": float(push[k]), "own": own, "own_p": own_p})
 
-    word = confidence_word(conf)
+    if correction:
+        conf = float(corrected(conf, g, correction))
+    word = confidence_word(conf, bool(correction))
     name = country_name(country)
     if word == "unsure":
         first = f"Not sure. Best guess {name} ({conf:.0%}), but the evidence is thin or split."

@@ -19,7 +19,6 @@ import os
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 from astrolabe.datasets import BLURRED, DATASETS, FACES, OCR, ROOT
 
@@ -38,7 +37,7 @@ def steps() -> list[tuple[str, list[str]]]:
     out += [(f"ocr-{ds}", ["run_ocr.py", "--dataset", ds]) for ds in SETS]
     out += [(f"maps-{ds}-{b}", ["score_maps.py", "--dataset", ds, "--base", b, "--workers", "8"])
             for ds in SETS for b in ("uniform", "land")]
-    return out + [("fuse", ["fuse.py"]), ("site", ["make_site.py"])]
+    return out + [("fuse", ["fuse.py"]), ("confidence", ["confidence.py"]), ("site", ["make_site.py"])]
 
 
 def free_mb() -> int:
