@@ -54,6 +54,8 @@ DATASETS = {
 SEALED = {
     "sealed_road": Dataset("sealed_road", ROOT / "eval" / "sealed_road.csv", ROOT / "data" / "osv5m", "_sealed_road",
                            "Sealed road photos (OSV-5M, unused before)"),
+    "sealed_unseen": Dataset("sealed_unseen", ROOT / "eval" / "sealed_unseen.csv", ROOT / "data" / "osv5m", "_sealed_unseen",
+                             "Sealed road photos by photographers absent from OSV-5M's training list"),
     "sealed_everyday": Dataset("sealed_everyday", ROOT / "data" / "sealed_everyday" / "sealed_everyday.csv",
                                ROOT / "data" / "sealed_everyday" / "images", "_sealed_everyday",
                                "Sealed everyday phone photos (Wikimedia Commons)"),

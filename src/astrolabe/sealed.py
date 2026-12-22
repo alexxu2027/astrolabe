@@ -48,6 +48,14 @@ def pick_road(df: pd.DataFrame, used: pd.DataFrame, cap: int, seed: int, km: flo
     return df[df.groupby("country").cumcount() < cap].sort_values("id")
 
 
+def pick_unseen(df: pd.DataFrame, used: pd.DataFrame, seen, cap: int, per_user: int, seed: int) -> pd.DataFrame:
+    """As pick_road, but only photographers not in `seen`, with at most `per_user` photos each."""
+    df = pick_road(df[~df["creator_username"].isin(seen)], used, cap=len(df), seed=seed)
+    df = df.sample(frac=1.0, random_state=seed)
+    df = df[df.groupby("creator_username").cumcount() < per_user]
+    return df[df.groupby("country").cumcount() < cap].sort_values("id")
+
+
 def fingerprint(path: Path) -> str:
     """SHA-256 of a list, ignoring Windows/Unix line endings (git may change them)."""
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()

@@ -52,3 +52,16 @@ def test_pick_everyday_spreads_over_photographers():
 def test_no_two_sets_share_file_names():
     every = [*DATASETS.values(), *SEALED.values()]  # encodings are saved under the list's name, results under the tag
     assert len({d.sample.stem for d in every}) == len({d.tag for d in every}) == len(every)
+
+
+def test_unseen_set_has_only_new_photographers():
+    from astrolabe.sealed import pick_unseen
+
+    n = 60
+    df = pd.DataFrame({"id": [str(i) for i in range(n)], "latitude": [i * 1.0 for i in range(n)], "longitude": 0.0,
+                       "country": "KE", "sequence": [f"s{i}" for i in range(n)],
+                       "creator_username": ["known", "ann", "bo"] * 20})
+    used = df[df["id"] == "1"]
+    out = pick_unseen(df, used, {"known"}, cap=8, per_user=5, seed=0)
+    assert set(out["creator_username"]) == {"ann", "bo"} and "1" not in set(out["id"])
+    assert len(out) <= 8 and out["creator_username"].value_counts().max() <= 5

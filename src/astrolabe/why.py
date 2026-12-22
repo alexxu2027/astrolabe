@@ -28,7 +28,7 @@ SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": 
                 "Sinh": "Sinhala", "Guru": "Gurmukhi", "Gujr": "Gujarati", "Mlym": "Malayalam"}
 
 CONFIDENT, FAIRLY_SURE = 0.8, 0.5  # for the map's own confidence
-CONFIDENT_CORRECTED, FAIRLY_SURE_CORRECTED = 0.9, 0.7  # for the corrected one (scripts/confidence.py); Alex to confirm
+CONFIDENT_CORRECTED, FAIRLY_SURE_CORRECTED = 0.9, 0.7  # for the corrected one (scripts/confidence.py)
 SIDE_SURE = 0.8  # mention the driving side only when the model is at least this sure
 PUSH_FOR, PUSH_AGAINST = 0.5, -0.3  # pushes are in natural-log units: 0.5 is ~1.6x, -0.3 is ~0.74x
 

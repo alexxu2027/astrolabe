@@ -17,5 +17,14 @@
     "taken_to": "2026-12-22",
     "sha256": "48e748e62c8504c054204f6558d6538008c73694fce7cc1e34d2bef074b3c41b",
     "opened": []
+  },
+  "sealed_unseen": {
+    "photos": 310,
+    "countries": 50,
+    "photographers": 189,
+    "max_per_country": 30,
+    "seed": 2026,
+    "sha256": "836a8c5b62ce4c436430da71ffbd6823270b6b08bffd51f11b490775f811e6d1",
+    "opened": []
   }
 }
