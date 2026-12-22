@@ -1,10 +1,9 @@
 {
   "prior": "plonk",
-  "dataset": "osv5m",
-  "faces_blurred": true,
+  "sample": "eval/osv5m_sample_2000.csv",
   "n": 2000,
-  "load_seconds": 19.5,
-  "seconds_per_image": 0.039,
+  "load_seconds": 10.6,
+  "seconds_per_image": 0.038,
   "note": "seconds_per_image excludes image encoding that was served from the shared cache",
   "device": "cuda",
   "machine": "AMD64",
