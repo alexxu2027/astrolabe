@@ -26,6 +26,8 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
+from .trainset import drop_near_tests
+
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
@@ -35,11 +37,11 @@ def load_manifest(folder: Path, shards: int | None = None) -> pd.DataFrame:
     import duckdb
 
     pattern = (Path(folder) / "*.parquet").as_posix()
-    return duckdb.sql(f"""
+    return drop_near_tests(duckdb.sql(f"""
         SELECT id, path, country, latitude, longitude, drives_left
         FROM read_parquet('{pattern}')
         WHERE CAST(shard AS INTEGER) < {shards or 10**6} ORDER BY id
-    """).df()
+    """).df())
 
 
 def split(df: pd.DataFrame, held_out: list[str], val_share: float) -> pd.Series:

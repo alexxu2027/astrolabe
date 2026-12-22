@@ -8,31 +8,30 @@ Usage: uv run python scripts/check_train_set.py
 """
 
 import duckdb
-import numpy as np
 import pandas as pd
-from sklearn.neighbors import BallTree
 
 from astrolabe.datasets import ROOT
-from astrolabe.trainset import BIG
-
-KM = 1.0
+from astrolabe.driveside import load_manifest
+from astrolabe.trainset import BIG, KM, ROAD_TESTS, km_to_tests
 
 
 def main() -> None:
-    train = duckdb.sql(f"""SELECT id, sequence, latitude, longitude, country, path
-                           FROM read_parquet('{(BIG / "manifest" / "*.parquet").as_posix()}')""").df()
-    assert train["id"].is_unique, "a training photo appears twice"
-    tree = BallTree(np.radians(train[["latitude", "longitude"]].to_numpy(float)), metric="haversine")
+    folder = BIG / "manifest"
+    train = load_manifest(folder)  # what training really uses: photos too close to a test photo are already dropped
+    everything = duckdb.sql(f"SELECT id, sequence FROM read_parquet('{(folder / '*.parquet').as_posix()}')").df()
+    assert everything["id"].is_unique, "a training photo appears twice"
+    train = train.merge(everything, on="id", validate="one_to_one")
     bad = 0
-    for f in ("osv5m_sample_2000", "sealed_road", "sealed_unseen"):
+    for f in ROAD_TESTS:
         t = pd.read_csv(ROOT / "eval" / f"{f}.csv", dtype={"id": str}, keep_default_na=False)
-        km = 6371.0 * tree.query(np.radians(t[["latitude", "longitude"]].to_numpy(float)))[0][:, 0]
+        km = km_to_tests(train, (f,))
         same, drives, near = t["id"].isin(train["id"]).sum(), t["sequence"].isin(train["sequence"]).sum(), int((km < KM).sum())
         bad += same + drives + near
-        print(f"{f}: {len(t):,} photos; shared photos {same}, shared drives {drives}, nearer than {KM:.0f} km {near}; "
-              f"nearest {km.min():.2f} km, median {np.median(km):.1f} km")
+        print(f"{f}: {len(t):,} photos; shared photos {same}, shared drives {drives}, training photos nearer than {KM:.0f} km {near}; "
+              f"nearest {km.min():.2f} km")
     missing = [p for p in train["path"].sample(2000, random_state=0) if not (BIG / "train320" / p).exists()]
-    print(f"{len(train):,} training photos, {train['country'].nunique()} countries; {len(missing)} files missing of 2,000 looked for")
+    print(f"{len(train):,} training photos, {train['country'].nunique()} countries, {len(everything) - len(train)} dropped as too close; "
+          f"{len(missing)} files missing of 2,000 looked for")
     if bad or missing:
         raise SystemExit("Not safe to train on.")
 

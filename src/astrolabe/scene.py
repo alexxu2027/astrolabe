@@ -17,6 +17,7 @@ import torch
 import torch.nn.functional as F
 
 from .driveside import DriveSide
+from .trainset import drop_near_tests
 
 KINDS = {"climate": 31, "land_cover": 12, "soil": 15}  # codes run from 0; 0 means "no data" on the source map
 SEA = "sea"
@@ -26,10 +27,10 @@ OUTPUTS = sum(KINDS.values()) + 1
 def load_scenes(folder: Path) -> pd.DataFrame:
     import duckdb
 
-    return duckdb.sql(f"""
+    return drop_near_tests(duckdb.sql(f"""
         SELECT id, path, country, latitude, longitude, drives_left, climate, land_cover, soil, dist_sea
         FROM read_parquet('{(Path(folder) / "*.parquet").as_posix()}') ORDER BY id
-    """).df()
+    """).df())
 
 
 def targets(df: pd.DataFrame, usable: dict[str, list[int]]) -> np.ndarray:

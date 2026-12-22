@@ -29,3 +29,13 @@ def test_pick_does_not_depend_on_row_order():
     df = labels()
     a, b = pick(df, 100, 2, 0), pick(df.sample(frac=1, random_state=9), 100, 2, 0)
     assert a["id"].tolist() == b["id"].tolist()
+
+
+def test_photos_next_to_a_test_photo_are_dropped():
+    from astrolabe.datasets import ROOT
+    from astrolabe.trainset import drop_near_tests
+
+    t = pd.read_csv(ROOT / "eval" / "sealed_road.csv", nrows=1)
+    lat, lon = t["latitude"][0], t["longitude"][0]
+    df = pd.DataFrame({"latitude": [lat + 0.005, -89.0], "longitude": [lon, 0.0]})  # 0.005 degrees is about 550 m
+    assert drop_near_tests(df)["latitude"].tolist() == [-89.0]
