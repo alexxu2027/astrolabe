@@ -10,7 +10,7 @@ Three steps, each safe to stop and restart:
   download  1280 px copies, saved without their metadata -> data/sealed_everyday/images/
 
 The list and photos stay local (data/ is gitignored). Searches run one at a
-time, under 10 a minute; downloads two at a time.
+time, under 10 a minute; downloads one every 3 seconds.
 
 Usage: uv run python scripts/seal_everyday.py {search,pick,download} [--countries KE FR]
 """
@@ -21,7 +21,6 @@ import json
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -37,6 +36,7 @@ OUT = DS.sample.parent
 POOL = OUT / "pool"
 API = "https://commons.wikimedia.org/w/api.php"
 SEED, CAP, TOWNS, ENOUGH = 2026, 15, 6, 12  # stop a country's search at 12 photographers (2 photos each, 15 needed)
+PHOTO_GAP = 3.0  # seconds between downloads; two at a time without a pause got us blocked for a while
 GAP = 7.0  # seconds between API requests: Wikimedia allows 10 a minute without contact details
 last = [0.0]
 local = threading.local()
@@ -58,7 +58,7 @@ def fetch(url: str, **params) -> requests.Response:
             wait = int(wait) + 1 if wait.isdigit() else 15 * 2**attempt
         except (requests.ConnectionError, requests.Timeout):
             wait = 5 * 2**attempt
-        time.sleep(min(wait, 120))
+        time.sleep(wait)  # all of it: the server means what it says (often 10 minutes)
     raise RuntimeError(f"gave up on {url}")
 
 
@@ -194,13 +194,16 @@ def download() -> None:
     DS.images.mkdir(parents=True, exist_ok=True)
     df = pd.read_csv(DS.sample, dtype={"id": str}, keep_default_na=False)
     t, bad = time.time(), []
-    with ThreadPoolExecutor(2) as ex:
-        for i, err in enumerate(ex.map(save, zip(df["id"], df["url"])), 1):
-            if err:
-                bad.append(err)
-            if i % 100 == 0 or i == len(df):
-                print(f"{i}/{len(df)}, {time.time() - t:.0f} s, {len(bad)} failed", flush=True)
-    print("\n".join(bad))
+    todo = [(i, u) for i, u in zip(df["id"], df["url"]) if not (DS.images / f"{i}.jpg").exists()]
+    print(f"{len(todo)} of {len(df)} photos to download", flush=True)
+    for i, job in enumerate(todo, 1):
+        if err := save(job):
+            bad.append(err)
+        if i % 50 == 0 or i == len(todo):
+            print(f"{i}/{len(todo)}, {time.time() - t:.0f} s, {len(bad)} failed", flush=True)
+        time.sleep(PHOTO_GAP)
+    if bad:
+        raise SystemExit("Run download again for these:\n" + "\n".join(bad))
 
 
 if __name__ == "__main__":

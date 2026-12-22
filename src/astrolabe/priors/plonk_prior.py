@@ -16,6 +16,8 @@ Each encoder is shared and cached, so images are encoded once.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import partial
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -24,7 +26,7 @@ from PIL import Image
 
 from ..compat import allow_torchvision_import
 from ..encoders import DinoV2Encoder, StreetCLIPEncoder
-from ..pins import folder
+from ..pins import MODELS
 from .base import PriorOutput
 
 CHECKPOINTS = {
@@ -53,8 +55,10 @@ class PlonkPrior:
         self.name, repo = CHECKPOINTS[checkpoint]
         self.encoder = StreetCLIPEncoder.shared() if checkpoint == "osv5m" else DinoV2Encoder.shared()
         # The pipeline would load its own encoder; we supply embeddings instead.
-        with mock.patch.object(pp, "load_prepocessing", lambda **_: None):
-            self.pipe = pp.PlonkPipeline(folder(repo), device=self.encoder.device)
+        # It also takes no version, and looks its settings up by name, so the pinned version goes in underneath.
+        pinned = SimpleNamespace(from_pretrained=partial(pp.Plonk.from_pretrained, revision=MODELS[repo]))
+        with mock.patch.object(pp, "load_prepocessing", lambda **_: None), mock.patch.object(pp, "Plonk", pinned):
+            self.pipe = pp.PlonkPipeline(repo, device=self.encoder.device)
         self.n_samples = n_samples
         self.bandwidth_km = bandwidth_km
         self.cfg = cfg
