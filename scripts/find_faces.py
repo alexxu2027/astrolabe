@@ -1,5 +1,8 @@
 """Find faces in an evaluation set: data/faces/<dataset>.csv, one row per box.
 
+A photo with no face gets one row with an empty box, so "searched, none found"
+and "never searched" stay different.
+
 Usage: uv run python scripts/find_faces.py [--dataset {osv5m,im2gps3k}] [--workers 8] [--limit N]
 """
 
@@ -18,7 +21,7 @@ def one(job):
     key, path = job
     with Image.open(path) as im:
         size, boxes = im.size, find_faces(im)
-    return [(key, *size, *b) for b in boxes]
+    return [(key, *size, *b) for b in boxes] or [(key, *size, *[None] * 5)]
 
 
 def main() -> None:
@@ -40,7 +43,7 @@ def main() -> None:
     if not args.limit:
         out.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(out, index=False, float_format="%.3f")
-    print(f"{ds.name}: {df['id'].nunique()} of {len(sample)} photos have a detected face ({len(df)} boxes)")
+    print(f"{ds.name}: {df.dropna()['id'].nunique()} of {len(sample)} photos have a detected face ({len(df.dropna())} boxes)")
 
 
 if __name__ == "__main__":

@@ -17,12 +17,10 @@ from pathlib import Path
 
 import pandas as pd
 import torch
-from PIL import Image
 from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[1]
 OSV = ROOT / "data" / "osv5m"
-CACHE = ROOT / "data" / "cache"
 PRIORS = ["geoclip", "plonk", "plonk_yfcc", "streetclip", "osv5m_baseline"]
 
 
@@ -55,8 +53,9 @@ def main() -> None:
     ap.add_argument("--save-every", type=int, default=5, help="save progress every N batches")
     args = ap.parse_args()
 
-    from astrolabe.datasets import get
+    from astrolabe.datasets import CACHE, Photos, get
     ds = get(args.dataset)
+    photos = Photos(ds)
     sample = pd.read_csv(ds.sample, dtype={"id": str})
     if args.limit:
         sample = sample.head(args.limit)
@@ -98,10 +97,7 @@ def main() -> None:
     bs = args.batch_size or getattr(prior, "batch_size", 16)
     for n_batch, start in enumerate(tqdm(range(0, len(todo), bs), desc=args.prior), start=1):
         chunk = todo.iloc[start : start + bs]
-        images = []
-        for p in chunk["path"]:
-            with Image.open(ds.images / p) as im:
-                images.append(im.convert("RGB"))
+        images = [photos.open(i, p) for i, p in zip(chunk["id"], chunk["path"])]
         t = time.perf_counter()
         outs = prior.predict(images, keys=list(chunk["id"])) if takes_keys else prior.predict(images)
         infer_s += time.perf_counter() - t
@@ -119,6 +115,7 @@ def main() -> None:
     run = {
         "prior": args.prior,
         "dataset": ds.name,
+        "faces_blurred": True,
         "n": len(rows),
         "load_seconds": round(load_s, 1),
         "seconds_per_image": round(infer_s / max(1, len(rows) - done_before), 3),

@@ -9,6 +9,11 @@
 Each sample CSV has id, latitude, longitude, country and path (relative to the
 set's image folder). Results files get the set's tag in their names, so the
 OSV-5M files keep the names they had in Phases 1 and 2.
+
+Faces are blurred before any model sees a photo, so scripts must read photos
+through `Photos`, never straight from disk. Everything saved from blurred
+photos (encodings, candidates, OCR) goes under data/blurred/, apart from the
+older unblurred files in data/, so the two can't be mixed.
 """
 
 from __future__ import annotations
@@ -16,7 +21,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import pandas as pd
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[2]
+FACES = ROOT / "data" / "faces"  # <dataset>.csv, from scripts/find_faces.py
+BLURRED = ROOT / "data" / "blurred"
+CACHE = BLURRED / "cache"
+CANDIDATES = BLURRED / "candidates"
+OCR = BLURRED / "ocr"
 
 
 @dataclass(frozen=True)
@@ -34,6 +47,30 @@ DATASETS = {
     "im2gps3k": Dataset("im2gps3k", ROOT / "data" / "im2gps3k" / "sample.csv", ROOT / "data" / "im2gps3k" / "images",
                         "_im2gps3k", "Im2GPS3k everyday Flickr photos (2,997)"),
 }
+
+
+class Photos:
+    """Opens a set's photos with their faces blurred.
+
+    The faces were found beforehand. A photo that was never searched is an
+    error, not a photo without faces.
+    """
+
+    def __init__(self, ds: Dataset, faces_csv: Path | None = None):
+        f = faces_csv or FACES / f"{ds.name}.csv"
+        if not f.exists():
+            raise FileNotFoundError(f"{f} is missing. Run: uv run python scripts/find_faces.py --dataset {ds.name}")
+        rows = pd.read_csv(f, dtype={"id": str})
+        self.ds = ds
+        self.boxes = {k: g[["x", "y", "w", "h"]].dropna().to_numpy(float) for k, g in rows.groupby("id")}
+
+    def open(self, id: str, path: str) -> Image.Image:
+        if id not in self.boxes:
+            raise KeyError(f"photo {id} was never searched for faces; run scripts/find_faces.py --dataset {self.ds.name}")
+        from .faces import blur_boxes
+
+        with Image.open(self.ds.images / path) as im:
+            return blur_boxes(im, self.boxes[id])
 
 
 def get(name: str) -> Dataset:

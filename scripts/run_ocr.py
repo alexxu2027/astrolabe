@@ -4,7 +4,7 @@ EasyOCR finds text boxes once per photo, but each of its readers knows one
 writing system. So every box is read by each reader below and the most
 confident reading wins. Readers that fail to load are skipped (and listed).
 
-Output: data/ocr/<dataset>.jsonl, one line per photo: {"id", "boxes": [{"text",
+Output: data/blurred/ocr/<dataset>.jsonl, one line per photo: {"id", "boxes": [{"text",
 "conf", "reader", "w", "h"}]}. Local only (data/ is gitignored): on everyday
 photos the text can include names and phone numbers, so it is never committed.
 Resumable: photos already in the file are skipped.
@@ -29,7 +29,6 @@ from PIL import Image
 from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data" / "ocr"
 MAX_SIDE = 1600  # downscale big photos: text finding cost grows with pixels
 MIN_SIDE = 800  # enlarge photos shorter than this (OSV-5M photos are 512 px tall)
 
@@ -61,8 +60,9 @@ def main() -> None:
 
     import easyocr
 
-    from astrolabe.datasets import get
+    from astrolabe.datasets import OCR as OUT, Photos, get
     ds = get(args.dataset)
+    photos = Photos(ds)
     sample = pd.read_csv(ds.sample, dtype={"id": str})
     if args.limit:
         sample = sample.head(args.limit)
@@ -86,13 +86,12 @@ def main() -> None:
         for pid, path in tqdm(list(zip(sample["id"], sample["path"])), desc=f"OCR {ds.name}"):
             if pid in done:
                 continue
-            with Image.open(ds.images / path) as im:
-                im = im.convert("RGB")
-                if max(im.size) > MAX_SIDE:
-                    im.thumbnail((MAX_SIDE, MAX_SIDE))
-                elif args.upscale > 1 and min(im.size) < MIN_SIDE:  # small photos: signs are a few pixels tall
-                    im = im.resize((int(im.width * args.upscale), int(im.height * args.upscale)), Image.LANCZOS)
-                img = np.asarray(im)
+            im = photos.open(pid, path)
+            if max(im.size) > MAX_SIDE:
+                im.thumbnail((MAX_SIDE, MAX_SIDE))
+            elif args.upscale > 1 and min(im.size) < MIN_SIDE:  # small photos: signs are a few pixels tall
+                im = im.resize((int(im.width * args.upscale), int(im.height * args.upscale)), Image.LANCZOS)
+            img = np.asarray(im)
             horiz, free = finder.detect(img)
             horiz, free = horiz[0], free[0]
             boxes = []

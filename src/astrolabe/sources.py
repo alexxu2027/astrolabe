@@ -16,11 +16,11 @@ from pathlib import Path
 
 import numpy as np
 
+from .datasets import OCR
 from .fusion import country_map, likelihood_map
 from .hexmap import Base, HexMap, from_points
 
 ROOT = Path(__file__).resolve().parents[2]
-OCR = ROOT / "data" / "ocr"
 
 MAP_SOURCES = ["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"]
 IMAGE_SOURCES = MAP_SOURCES + ["streetclip"]
@@ -96,7 +96,7 @@ def language_detector():
 
 
 def load_text_clues(ds_name: str, ids: list[str], borders) -> list[dict | None]:
-    """Text clues per photo (same order as ids) from data/ocr/<set>.jsonl, or all None if it is missing."""
+    """Text clues per photo (same order as ids) from data/blurred/ocr/<set>.jsonl, or all None if it is missing."""
     f = OCR / f"{ds_name}.jsonl"
     if not f.exists():
         print(f"{ds_name}: no OCR file ({f.relative_to(ROOT)}); text clues off")

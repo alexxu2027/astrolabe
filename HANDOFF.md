@@ -351,13 +351,14 @@ Decisions waiting for Alex:
 | StreetCLIP | 12.6% | 13.2% | +0.6 (-1.0 to 2.2) |
 
 - Only PLONK (YFCC)'s drop is clearly more than chance. With faces in 37% of everyday photos, the cost over the whole set should be about 1 point for the top two models. Not tested on road photos.
-- **Not connected yet:** `run_prior.py`, `build_candidates.py`, `fuse.py`, `run_ocr.py` and `make_site.py` still read unblurred photos.
+- **Connected 2026-12-21, but Phases 1 to 3 are not rerun yet.** Every script now reads photos through `datasets.Photos`, which blurs the faces and refuses a photo that was never searched; a test checks that no script opens evaluation photos directly. Everything made from blurred photos is saved under `data/blurred/` (encodings, candidates, OCR), so it can't mix with the older files in `data/`. The older files are kept.
+- **Until the rerun, `score_maps.py`, `fuse.py` and `make_site.py` stop with a missing-file error, and all published results still come from unblurred photos.** The rerun waits for Alex. Order: `run_prior.py` for each model and test set, `score.py`, `build_candidates.py`, `run_ocr.py` (before `fuse.py`: without it the text clues are switched off with only a printed note), `score_maps.py`, `fuse.py`, `make_site.py`.
 
 ### 4b: training photos (done 2026-12-21)
 
 - `scripts/build_train_set.py` works through 20 of OSV-5M's 98 training zips one at a time (download, pick, blur faces, shrink to 320 px, write a Parquet manifest, delete the zip). It took about 30 minutes and can be stopped and restarted. Files go in `M:\astrolabe`; set `ASTROLABE_BIG` for another place.
 - Result: **216,585 photos, 215 countries, 8.4 GB**, at most 2,500 per country; 155 countries have 100 or more; 45,960 photos (21%) are from left-driving countries. No photo or Mapillary sequence is shared with the OSV-5M test set. No unreadable photos; 500 random files opened fine.
-- **OSV-5M's `drive_side` column is wrong** for Great Britain, Tanzania, Brunei, Macau, the Falklands, both Virgin Islands and Christmas Island (marked as driving on the right). `src/astrolabe/driving.py` replaces it. That list was written from general knowledge, not from a cited source.
+- **OSV-5M's `drive_side` column is wrong** for Great Britain, Tanzania, Brunei, Macau, the Falklands, both Virgin Islands and Christmas Island (marked as driving on the right). `src/astrolabe/driving.py` replaces it. Checked 2026-12-21 against Wikidata's driving side (P1622): they agree for every country in the training photos (Wikidata lists Argentina under both sides, for its past).
 - One photo per drive holds only inside each zip: the 216,585 photos come from 152,831 drives. Validation splits by map cell, so a drive that crosses a cell edge can touch both sides; the held-out countries don't have this problem.
 - The manifests are not committed; the script rebuilds the same pick from its seed.
 - Rebuild: `uv sync --extra priors --extra clues --extra train`, get `train.csv` from the OSV-5M dataset into `M:\astrolabe\osv5m_train`, then `uv run python scripts/build_train_set.py`.

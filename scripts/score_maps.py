@@ -38,11 +38,11 @@ import h3
 import numpy as np
 import pandas as pd
 
+from astrolabe.datasets import CANDIDATES as CAND
 from astrolabe.geo import haversine_km
 from astrolabe.hexmap import Base, HexMap, cell_area_km2, from_points, num_cells
 
 ROOT = Path(__file__).resolve().parents[1]
-CAND = ROOT / "data" / "candidates"
 RESULTS = ROOT / "results"
 PRIORS = ["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"]
 LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",

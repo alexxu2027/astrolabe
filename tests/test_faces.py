@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import numpy as np
+import pytest
 from PIL import Image
 
 from astrolabe.faces import BLOCKS, MARGIN, blur_boxes
@@ -44,3 +47,33 @@ def test_blur_does_not_change_the_original():
     before = np.asarray(im).copy()
     blur_boxes(im, np.array([[10, 10, 50, 50, 1.0]]))
     assert (np.asarray(im) == before).all()
+
+
+def make_set(tmp_path):
+    from astrolabe.datasets import Dataset
+
+    noise().save(tmp_path / "a.png")
+    noise().save(tmp_path / "b.png")
+    csv = tmp_path / "faces.csv"
+    csv.write_text("id,width,height,x,y,w,h,score\n1,200,160,80,60,40,40,0.9\n2,200,160,,,,,\n")
+    return Dataset("t", tmp_path / "s.csv", tmp_path, "", "test"), csv
+
+
+def test_photos_come_back_blurred_and_unsearched_ones_are_refused(tmp_path):
+    from astrolabe.datasets import Photos
+
+    ds, csv = make_set(tmp_path)
+    photos, plain = Photos(ds, csv), np.asarray(noise())
+    assert (np.asarray(photos.open("1", "a.png")) != plain).any()
+    assert (np.asarray(photos.open("2", "b.png")) == plain).all()
+    with pytest.raises(KeyError):
+        photos.open("3", "a.png")
+    with pytest.raises(FileNotFoundError):
+        Photos(ds, tmp_path / "none.csv")
+
+
+def test_no_script_opens_evaluation_photos_directly():
+    allowed = {"find_faces.py", "blur_cost.py", "build_train_set.py"}  # these do the finding, measuring and blurring
+    for f in (Path(__file__).parents[1] / "scripts").glob("*.py"):
+        if f.name not in allowed:
+            assert "Image.open" not in f.read_text(encoding="utf-8"), f.name

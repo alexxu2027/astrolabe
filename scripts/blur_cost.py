@@ -35,7 +35,7 @@ def main() -> None:
     args = ap.parse_args()
     ds = get(args.dataset)
     sample = pd.read_csv(ds.sample, dtype={"id": str})
-    faces = pd.read_csv(ROOT / "data" / "faces" / f"{ds.name}.csv", dtype={"id": str})
+    faces = pd.read_csv(ROOT / "data" / "faces" / f"{ds.name}.csv", dtype={"id": str}).dropna()
     boxes = {k: g[["x", "y", "w", "h"]].to_numpy() for k, g in faces.groupby("id")}
     hit = sample[sample["id"].isin(list(boxes))]
     test = hit.sample(min(args.n, len(hit)), random_state=0)

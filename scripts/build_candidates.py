@@ -2,7 +2,7 @@
 
 Phase 1 kept only each prior's top guess. A probability map needs the whole
 spread, so this asks each prior for many more candidates than run_prior.py does
-and saves them to data/candidates/<prior>.npz (gitignored; rebuild any time):
+and saves them to data/blurred/candidates/<prior>.npz (gitignored; rebuild any time):
 
   plonk           256 random draws per image, equal weight each. These are
                   samples from PLONK's distribution, so the map is their
@@ -27,13 +27,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from PIL import Image
 from tqdm import tqdm
+
+from astrolabe.datasets import CACHE, CANDIDATES
 
 ROOT = Path(__file__).resolve().parents[1]
 OSV = ROOT / "data" / "osv5m"
-OUT = ROOT / "data" / "candidates"
-CACHE = ROOT / "data" / "cache"
+OUT = CANDIDATES
 
 
 def load(name: str):
@@ -57,8 +57,9 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
 
-    from astrolabe.datasets import get
+    from astrolabe.datasets import Photos, get
     ds = get(args.dataset)
+    photos = Photos(ds)
     sample = pd.read_csv(ds.sample, dtype={"id": str})
     if args.limit:
         sample = sample.head(args.limit)
@@ -76,10 +77,7 @@ def main() -> None:
         t0 = time.perf_counter()
         for start in tqdm(range(0, len(sample), bs), desc=name):
             chunk = sample.iloc[start : start + bs]
-            images = []
-            for p in chunk["path"]:
-                with Image.open(ds.images / p) as im:
-                    images.append(im.convert("RGB"))
+            images = [photos.open(i, p) for i, p in zip(chunk["id"], chunk["path"])]
             keys = list(chunk["id"])
             outs = prior.predict(images, keys=keys) if encoder is not None else prior.predict(images)
             for o in outs:

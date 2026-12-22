@@ -44,6 +44,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from score_maps import BACKGROUNDS, is_tune  # noqa: E402
 
 from astrolabe.borders import Borders  # noqa: E402
+from astrolabe.datasets import CACHE, CANDIDATES as CAND  # noqa: E402
 from astrolabe.fusion import (CountryTable, Gate, Pool, Stack, blend, country_map, explain, fuse,  # noqa: E402
                               gated, stack)
 from astrolabe.geo import haversine_km  # noqa: E402
@@ -52,8 +53,6 @@ from astrolabe.sources import (CLUE_MASS, CLUE_MAX, EVERYDAY_PROMPTS, IMAGE_SOUR
                                MAP_SOURCES, PLACE_BANDWIDTH_KM, ROAD_PROMPTS, SOURCES, TEXT_SOURCES,
                                describe_text, load_text_clues, source_maps, streetclip_clue, text_map)
 
-CAND = ROOT / "data" / "candidates"
-CACHE = ROOT / "data" / "cache"
 RESULTS = ROOT / "results"
 RES = 3
 DATASETS = ["osv5m", "im2gps3k"]

@@ -26,10 +26,10 @@ from pathlib import Path
 import h3
 import numpy as np
 import pandas as pd
-from PIL import Image
 
 from astrolabe.borders import Borders
 from astrolabe.countries import CountryLookup, country_name
+from astrolabe.datasets import CACHE, CANDIDATES as CAND, Photos, get
 from astrolabe.fusion import CountryTable, FusionModel, fuse, stack, zero_shot_feature
 from astrolabe.geo import haversine_km
 from astrolabe.hexmap import Base, cell_area_km2, num_cells
@@ -39,8 +39,6 @@ from astrolabe.why import explain_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 OSV = ROOT / "data" / "osv5m"
-CAND = ROOT / "data" / "candidates"
-CACHE = ROOT / "data" / "cache"
 SITE = ROOT / "site"
 RESULTS = ROOT / "results"
 VIEWS = ["fused", "plonk", "osv5m_baseline", "geoclip", "plonk_yfcc"]
@@ -113,13 +111,13 @@ def main() -> None:
     g = model.road_likeness(zero_shot_feature(emb, text_emb[:len(ROAD_PROMPTS)], text_emb[len(ROAD_PROMPTS):]))
     texts = load_text_clues("osv5m", ids, borders)
 
+    photos = Photos(get("osv5m"))
     (SITE / "img").mkdir(parents=True, exist_ok=True)
     items = []
     for j, (_, r) in enumerate(picks.iterrows()):
-        with Image.open(OSV / r["path"]) as im:
-            im = im.convert("RGB")
-            im.thumbnail((640, 640))
-            im.save(SITE / "img" / f"{r['id']}.jpg", quality=80)
+        im = photos.open(r["id"], r["path"])
+        im.thumbnail((640, 640))
+        im.save(SITE / "img" / f"{r['id']}.jpg", quality=80)
         c = {p: (cands[p][1][cands[p][0][r["id"]]], cands[p][2][cands[p][0][r["id"]]],
                  cands[p][3][cands[p][0][r["id"]]]) for p in MAP_SOURCES}
         st = stack(source_maps(c, clues[j], texts[j], model.settings, base, country_cells))
