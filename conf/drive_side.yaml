@@ -18,6 +18,8 @@ workers: 6
 val_share: 0.05
 val_max: 6000                # photos per validation set
 seed: 0
+mirror: true                 # false only to measure what the mirror trick is worth
+shards: null                 # use only the first N shards of training photos (the first model had 20)
 compile: false
 max_steps: null              # stop early (smoke test)
 # Whole countries the model never trains on: five per side, from different regions.

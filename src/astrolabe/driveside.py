@@ -30,13 +30,15 @@ MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
-def load_manifest(folder: Path) -> pd.DataFrame:
+def load_manifest(folder: Path, shards: int | None = None) -> pd.DataFrame:
+    """Every training photo, or only those of the first `shards` shards (the first model had 20)."""
     import duckdb
 
     pattern = (Path(folder) / "*.parquet").as_posix()
     return duckdb.sql(f"""
         SELECT id, path, country, latitude, longitude, drives_left
-        FROM read_parquet('{pattern}') ORDER BY id
+        FROM read_parquet('{pattern}')
+        WHERE CAST(shard AS INTEGER) < {shards or 10**6} ORDER BY id
     """).df()
 
 
@@ -98,10 +100,11 @@ def weights(df: pd.DataFrame) -> np.ndarray:
 class DriveSide(Dataset):
     """Photos as uint8 (3, h, w) with label 1 for driving on the left."""
 
-    def __init__(self, df: pd.DataFrame, root: Path, height: int, width: int, train: bool):
+    def __init__(self, df: pd.DataFrame, root: Path, height: int, width: int, train: bool, mirror: bool = True):
         self.paths = df["path"].tolist()
         self.left = df["drives_left"].to_numpy(np.float32)
         self.root, self.h, self.w, self.train = str(root), height, width, train
+        self.mirror = mirror
 
     def __len__(self) -> int:
         return len(self.paths)
@@ -126,7 +129,7 @@ class DriveSide(Dataset):
             im = np.clip(im.astype(np.float32) * (0.7 + 0.6 * r[4]) + 40 * (r[5] - 0.5), 0, 255).astype(np.uint8)
             if r[6] < 0.3:  # dashcams print text along the bottom; don't let the model lean on it
                 im[int(0.9 * self.h):] = 0
-            if r[7] < 0.5:
+            if self.mirror and r[7] < 0.5:
                 im, y = im[:, ::-1], 1 - y
         return torch.from_numpy(np.ascontiguousarray(im.transpose(2, 0, 1))), np.float32(y)
 

@@ -65,7 +65,7 @@ def main(cfg: DictConfig) -> None:
     run = BIG / "runs" / cfg.name
     run.mkdir(parents=True, exist_ok=True)
 
-    df = load_manifest(BIG / "manifest")
+    df = load_manifest(BIG / "manifest", cfg.shards)
     part = split(df, held_out_countries(df, cfg), cfg.val_share)
     train = df[part == "train"].reset_index(drop=True)
     evals = {}
@@ -76,7 +76,7 @@ def main(cfg: DictConfig) -> None:
           + "; ".join(f"{k} {len(d):,}" for k, d in evals.items()), flush=True)
 
     root = BIG / "train320"
-    mk = lambda d, t: DriveSide(d, root, cfg.height, cfg.width, t)
+    mk = lambda d, t: DriveSide(d, root, cfg.height, cfg.width, t, cfg.mirror)
     opts = dict(num_workers=cfg.workers, pin_memory=device == "cuda")
     eval_loaders = {k: DataLoader(mk(d, False), batch_size=cfg.batch, **opts) for k, d in evals.items()}
 
