@@ -374,11 +374,11 @@ Decisions waiting for Alex:
 
 - `eval/README.md` explains them; `src/astrolabe/sealed.py` has the rules; `datasets.get` refuses a sealed set unless `ASTROLABE_OPEN_SEALED=1`. Score each once per phase and note it under "opened" in `eval/sealed.json`.
 - **Road: drawn.** `scripts/seal_road.py`: 3,889 photos, 163 countries. Nothing shared with the earlier sample or our training photos.
-- **Everyday: being built.** `scripts/seal_everyday.py search`, then `pick`, then `download`. Wikimedia Commons allows 10 requests a minute without contact details, so the search is slow; it can be stopped and restarted.
+- **Everyday: drawn 2026-12-22.** `scripts/seal_everyday.py` (`search`, `pick`, `download`): 1,658 phone photos from Wikimedia Commons, 1,148 photographers, 204 countries, faces found. List and photos stay on this PC.
 
 ### Next, to keep the scores honest
 
-1. Finish the everyday sealed set; add photos of Alex's own as a separate small set if offered (kept on this PC).
+1. Done: the everyday sealed set. Still open: add photos of Alex's own as a separate small set if offered (kept on this PC).
 2. Rerun Phases 1 to 3 with faces blurred, as the new baseline. `uv run python scripts/rerun_all.py` does every step in order, picks up where it stopped, and won't start while a game holds the graphics card; `--list` shows progress and `--compare` writes the before and after table.
 3. Before fusing driving side: `uv run python scripts/train_folds.py` trains five versions, each skipping a fifth of the countries (43,317 photos per group), so every photo is judged by a model that never saw its country. About 80 minutes each; needs a free graphics card; safe to stop and restart. **Written and tried for two steps on the processor, not trained yet.**
 4. The rule for keeping a clue is in `docs/clue_rule.md` (code: `src/astrolabe/keep.py`), written before any trained clue was fused. `fuse.py` now also saves each test photo's score to `data/blurred/` so clues can be compared photo by photo.
