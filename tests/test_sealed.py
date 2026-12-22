@@ -47,3 +47,8 @@ def test_pick_everyday_spreads_over_photographers():
     assert out["user"].value_counts().max() <= 6 and out["country"].value_counts().max() <= 5
     near = df.assign(latitude=0.0)  # all in one spot: one photo per photographer
     assert len(pick_everyday(near, cap=5, seed=1)) == 3
+
+
+def test_no_two_sets_share_file_names():
+    every = [*DATASETS.values(), *SEALED.values()]  # encodings are saved under the list's name, results under the tag
+    assert len({d.sample.stem for d in every}) == len({d.tag for d in every}) == len(every)

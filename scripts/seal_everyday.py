@@ -6,7 +6,7 @@ around towns picked at random in every country.
 
 Three steps, each safe to stop and restart:
   search    candidates per country -> data/sealed_everyday/pool/<country>.json
-  pick      the final list -> data/sealed_everyday/sample.csv, fingerprint in eval/sealed.json
+  pick      the final list -> data/sealed_everyday/sealed_everyday.csv, fingerprint in eval/sealed.json
   download  1280 px copies, saved without their metadata -> data/sealed_everyday/images/
 
 The list and photos stay local (data/ is gitignored). Searches run one at a

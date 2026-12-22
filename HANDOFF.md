@@ -379,7 +379,7 @@ Decisions waiting for Alex:
 ### Next, to keep the scores honest
 
 1. Finish the everyday sealed set; add photos of Alex's own as a separate small set if offered (kept on this PC).
-2. Rerun Phases 1 to 3 with faces blurred, as the new baseline.
+2. Rerun Phases 1 to 3 with faces blurred, as the new baseline. `uv run python scripts/rerun_all.py` does every step in order, picks up where it stopped, and won't start while a game holds the graphics card; `--list` shows progress and `--compare` writes the before and after table.
 3. Before fusing driving side: five versions, each skipping a fifth of the countries (about 6 hours), so every photo is judged by a model that never saw its country.
 4. Set the rule for keeping a clue before seeing its results; then calibrate, including "not sure" when no road is visible.
 
