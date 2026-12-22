@@ -84,7 +84,11 @@ def main() -> None:
 
     model = FusionModel.load(RESULTS / "fusion_model.json")
     f = RESULTS / "confidence.json"
-    correction = json.loads(f.read_text(encoding="utf-8"))["model"] if f.exists() else None
+    if not f.exists():
+        raise SystemExit("Run scripts/confidence.py first.")
+    confidence = json.loads(f.read_text(encoding="utf-8"))
+    correction = confidence["model"]
+    words = {d: {w: r[w] for w in ("confident", "fairly sure", "unsure")} for d, r in confidence["test"].items()}
     metrics = json.loads((RESULTS / "fusion_metrics.json").read_text(encoding="utf-8"))
     res = model.raw["res"]
     borders = Borders()
@@ -157,7 +161,7 @@ def main() -> None:
             "everyday": {"fused": every[used]["times_blind"], "best_single": max(
                 every[v]["times_blind"] for v in VIEWS if v != "fused"),
                 "country_accuracy": every[used]["country_accuracy"]},
-            "confidence": conf_rows, "items": items}
+            "confidence": conf_rows, "words": words, "items": items}
     (SITE / "data.js").write_text("window.ASTROLABE = " + json.dumps(data, separators=(",", ":")) + ";\n",
                                   encoding="utf-8")
     size = (SITE / "data.js").stat().st_size / 1e6

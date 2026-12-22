@@ -43,6 +43,8 @@ def test_clue_tips_an_undecided_map_and_says_so():
     assert push[1] > 0
     out = explain_photo(st, w, table, 0.9, sources, {"drive_side": clue})
     assert "Traffic seems to drive on the left (95% sure)." in out["line"]
+    fixed = explain_photo(st, w, table, 0.9, sources, None, {"intercept": 0.0, "confidence": 1.0, "road_like": -9.0})
+    assert fixed["conf"] < 0.1 and fixed["word"] == "unsure" and fixed["country"] == out["country"]
     unsure, m0 = side(0.2)
     st = stack([country_map({"FR": 0.5, "GB": 0.5}, CELLS, 0.05, BASE), m0])
     assert "Traffic" not in explain_photo(st, w, table, 0.9, sources, {"drive_side": unsure})["line"]

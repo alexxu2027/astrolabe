@@ -1,11 +1,10 @@
 """A plain-English "why" for one photo's fused answer.
 
 Built from fusion.explain (each source's exact push for the answer's hexagon)
-and each source's own top country. Confidence words follow the measured
-calibration (results/fusion_comparison.md, test halves): when the fused map
-gives a country at least 80% it was right 93% (road) to 96% (everyday) of
-the time; below 50% it is wrong more often than not, so the answer says it
-is unsure instead of pretending (Alex's decision: say so rather than force a guess).
+and each source's own top country. Confidence is corrected by a curve
+fitted on tune photos (scripts/confidence.py): "confident" should be right at
+least 90% of the time and "fairly sure" 70% (Alex's targets). Anything less
+says it is unsure instead of pretending.
 """
 
 from __future__ import annotations
@@ -63,7 +62,7 @@ def explain_photo(st: Stack, weights, table: CountryTable, g: float, sources: li
         parts.append({"source": name, "weight": float(w[k]), "push": float(push[k]), "own": own, "own_p": own_p})
 
     if correction:
-        conf = float(corrected(conf, g, correction))
+        conf = float(corrected([conf], g, correction)[0])
     word = confidence_word(conf, bool(correction))
     name = country_name(country)
     if word == "unsure":

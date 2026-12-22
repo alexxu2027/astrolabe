@@ -125,10 +125,11 @@
   document.getElementById("everyday").textContent = `On everyday photos people take (2,997 Flickr photos, not shown here as they
     are not ours to publish), all combined scores ${fmt(D.everyday.fused)}x blind against ${fmt(D.everyday.best_single)}x for the
     best single model, and names the right country ${pct(D.everyday.country_accuracy)} of the time.`;
-  const c80 = (d) => D.confidence[d].find((r) => r.min_conf === 0.8);
-  document.getElementById("calib").textContent = `"Confident" means the map gives one country at least 80%; on the test
-    photos it was then right ${pct(c80("osv5m").accuracy)} (road) and ${pct(c80("im2gps3k").accuracy)} (everyday) of the time.
-    Below 50% the page says it is not sure.`;
+  const sharePct = (set, word) => Math.round(100 * D.words[set][word].right) + "%";
+  document.getElementById("calib").textContent = `"Confident" is meant to be right at least 90% of the time and "fairly sure" at ` +
+    `least 70%. On test photos, "confident" answers named the right country ${sharePct("osv5m", "confident")} of the time on road ` +
+    `photos and ${sharePct("im2gps3k", "confident")} on everyday ones; "fairly sure" ones ${sharePct("osv5m", "fairly sure")} and ` +
+    `${sharePct("im2gps3k", "fairly sure")}. The rest say "not sure".`;
   document.getElementById("ramp").innerHTML = seq().map((c) => `<span style="background:${c}"></span>`).join("");
 
   function renderSummary() {

@@ -3,14 +3,14 @@
   "dataset": "im2gps3k",
   "base": "land",
   "sea_share": 0.02,
-  "split": "tune = even numeric id or even crc32 of the id; test = the rest",
+  "split": "whole photographers in one half (astrolabe.halves)",
   "plonk": {
     "bandwidth_km": 50,
     "background": 0.3
   },
   "plonk_yfcc": {
     "bandwidth_km": 25,
-    "background": 0.1
+    "background": 0.3
   },
   "osv5m_baseline": {
     "bandwidth_km": 50,

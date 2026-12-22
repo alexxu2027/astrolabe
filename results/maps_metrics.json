@@ -1,677 +1,677 @@
 {
   "plonk": {
     "test": {
-      "log_score": -4.774493356556792,
-      "times_blind": 347.50443345787255,
-      "top1": 0.2354771784232365,
-      "top10": 0.5840248962655602,
-      "best_cell_median_miss_km": 163.01235550834377,
-      "cover50": 0.4948132780082988,
-      "area50_km2": 61967.1732754408,
-      "cover90": 0.8309128630705395,
-      "area90_km2": 1214556.5961986396,
-      "bandwidth_km": 50,
+      "log_score": -4.839830105895636,
+      "times_blind": 325.52545903028016,
+      "top1": 0.243,
+      "top10": 0.595,
+      "best_cell_median_miss_km": 146.1549662253629,
+      "cover50": 0.622,
+      "area50_km2": 123934.3465508816,
+      "cover90": 0.864,
+      "area90_km2": 2429113.192397279,
+      "bandwidth_km": 100,
       "background": 0.1,
-      "n_test": 964,
+      "n_test": 1000,
       "n_candidates": 256
     },
     "grid": [
       {
         "bandwidth_km": 25,
         "background": 0.001,
-        "tune_log_score": -6.358758130120648
+        "tune_log_score": -6.432384528458869
       },
       {
         "bandwidth_km": 25,
         "background": 0.01,
-        "tune_log_score": -5.785423082574845
+        "tune_log_score": -5.8588852842451855
       },
       {
         "bandwidth_km": 25,
         "background": 0.03,
-        "tune_log_score": -5.523885432957821
+        "tune_log_score": -5.597261766945623
       },
       {
         "bandwidth_km": 25,
         "background": 0.1,
-        "tune_log_score": -5.276480395864416
+        "tune_log_score": -5.349736798939632
       },
       {
         "bandwidth_km": 25,
         "background": 0.3,
-        "tune_log_score": -5.187239783823724
+        "tune_log_score": -5.260281323130654
       },
       {
         "bandwidth_km": 25,
         "background": 0.5,
-        "tune_log_score": -5.309423831672835
+        "tune_log_score": -5.382195720052543
       },
       {
         "bandwidth_km": 50,
         "background": 0.001,
-        "tune_log_score": -5.596314865631472
+        "tune_log_score": -5.5853234329657315
       },
       {
         "bandwidth_km": 50,
         "background": 0.01,
-        "tune_log_score": -5.201395106942645
+        "tune_log_score": -5.201312282984772
       },
       {
         "bandwidth_km": 50,
         "background": 0.03,
-        "tune_log_score": -5.026065024119212
+        "tune_log_score": -5.031298143516069
       },
       {
         "bandwidth_km": 50,
         "background": 0.1,
-        "tune_log_score": -4.8766460564553
+        "tune_log_score": -4.888069882781132
       },
       {
         "bandwidth_km": 50,
         "background": 0.3,
-        "tune_log_score": -4.888795989811803
+        "tune_log_score": -4.9071595501470435
       },
       {
         "bandwidth_km": 50,
         "background": 0.5,
-        "tune_log_score": -5.071871146155017
+        "tune_log_score": -5.095051981185828
       },
       {
         "bandwidth_km": 100,
         "background": 0.001,
-        "tune_log_score": -5.410588875919674
+        "tune_log_score": -5.292109168357864
       },
       {
         "bandwidth_km": 100,
         "background": 0.01,
-        "tune_log_score": -5.124850728073248
+        "tune_log_score": -5.044262511897308
       },
       {
         "bandwidth_km": 100,
         "background": 0.03,
-        "tune_log_score": -5.002109789661446
+        "tune_log_score": -4.939777638921451
       },
       {
         "bandwidth_km": 100,
         "background": 0.1,
-        "tune_log_score": -4.912004998200454
+        "tune_log_score": -4.870271944044856
       },
       {
         "bandwidth_km": 100,
         "background": 0.3,
-        "tune_log_score": -4.984582664518257
+        "tune_log_score": -4.963798555883912
       },
       {
         "bandwidth_km": 100,
         "background": 0.5,
-        "tune_log_score": -5.203818092853641
+        "tune_log_score": -5.195425982203863
       },
       {
         "bandwidth_km": 200,
         "background": 0.001,
-        "tune_log_score": -5.666108294720839
+        "tune_log_score": -5.453842244380439
       },
       {
         "bandwidth_km": 200,
         "background": 0.01,
-        "tune_log_score": -5.469294056483927
+        "tune_log_score": -5.311817664049919
       },
       {
         "bandwidth_km": 200,
         "background": 0.03,
-        "tune_log_score": -5.389053884799685
+        "tune_log_score": -5.257729053389861
       },
       {
         "bandwidth_km": 200,
         "background": 0.1,
-        "tune_log_score": -5.34604687079194
+        "tune_log_score": -5.24374411455796
       },
       {
         "bandwidth_km": 200,
         "background": 0.3,
-        "tune_log_score": -5.464704245626288
+        "tune_log_score": -5.39155627034578
       },
       {
         "bandwidth_km": 200,
         "background": 0.5,
-        "tune_log_score": -5.709742836032043
+        "tune_log_score": -5.65415272799578
       },
       {
         "bandwidth_km": 400,
         "background": 0.001,
-        "tune_log_score": -6.2339929576297
+        "tune_log_score": -6.025536073651838
       },
       {
         "bandwidth_km": 400,
         "background": 0.01,
-        "tune_log_score": -6.106648425394012
+        "tune_log_score": -5.938352383682421
       },
       {
         "bandwidth_km": 400,
         "background": 0.03,
-        "tune_log_score": -6.057760587731664
+        "tune_log_score": -5.910158207672016
       },
       {
         "bandwidth_km": 400,
         "background": 0.1,
-        "tune_log_score": -6.047256890002721
+        "tune_log_score": -5.925029234853733
       },
       {
         "bandwidth_km": 400,
         "background": 0.3,
-        "tune_log_score": -6.195382770091546
+        "tune_log_score": -6.101615861165004
       },
       {
         "bandwidth_km": 400,
         "background": 0.5,
-        "tune_log_score": -6.455282475885791
+        "tune_log_score": -6.379780970875472
       }
     ]
   },
   "plonk_yfcc": {
     "test": {
-      "log_score": -8.627844098685122,
-      "times_blind": 7.370066144175114,
-      "top1": 0.029045643153526972,
-      "top10": 0.10684647302904564,
-      "best_cell_median_miss_km": 3298.2278933483567,
-      "cover50": 0.508298755186722,
-      "area50_km2": 7411273.92374272,
-      "cover90": 0.9097850602868258,
+      "log_score": -8.418331546293487,
+      "times_blind": 9.087857968030681,
+      "top1": 0.032,
+      "top10": 0.112,
+      "best_cell_median_miss_km": 2669.1996203437366,
+      "cover50": 0.551,
+      "area50_km2": 7293536.2945193825,
+      "cover90": 0.9171678338896381,
       "area90_km2": 408110845.8181912,
       "bandwidth_km": 100,
       "background": 0.5,
-      "n_test": 964,
+      "n_test": 1000,
       "n_candidates": 256
     },
     "grid": [
       {
         "bandwidth_km": 25,
         "background": 0.001,
-        "tune_log_score": -12.426754878820404
+        "tune_log_score": -12.892206236943824
       },
       {
         "bandwidth_km": 25,
         "background": 0.01,
-        "tune_log_score": -11.016670401326158
+        "tune_log_score": -11.396365053074467
       },
       {
         "bandwidth_km": 25,
         "background": 0.03,
-        "tune_log_score": -10.350061110877135
+        "tune_log_score": -10.688252991832199
       },
       {
         "bandwidth_km": 25,
         "background": 0.1,
-        "tune_log_score": -9.63966436517744
+        "tune_log_score": -9.930460597487347
       },
       {
         "bandwidth_km": 25,
         "background": 0.3,
-        "tune_log_score": -9.061484881317883
+        "tune_log_score": -9.302395923987685
       },
       {
         "bandwidth_km": 25,
         "background": 0.5,
-        "tune_log_score": -8.876438757589566
+        "tune_log_score": -9.086253631354214
       },
       {
         "bandwidth_km": 50,
         "background": 0.001,
-        "tune_log_score": -11.215645644231373
+        "tune_log_score": -11.747636305891726
       },
       {
         "bandwidth_km": 50,
         "background": 0.01,
-        "tune_log_score": -10.095509671694264
+        "tune_log_score": -10.522162646760851
       },
       {
         "bandwidth_km": 50,
         "background": 0.03,
-        "tune_log_score": -9.569041340748527
+        "tune_log_score": -9.944762326876965
       },
       {
         "bandwidth_km": 50,
         "background": 0.1,
-        "tune_log_score": -9.018072565341226
+        "tune_log_score": -9.335786108236897
       },
       {
         "bandwidth_km": 50,
         "background": 0.3,
-        "tune_log_score": -8.605369146597738
+        "tune_log_score": -8.862599002113711
       },
       {
         "bandwidth_km": 50,
         "background": 0.5,
-        "tune_log_score": -8.520338110902152
+        "tune_log_score": -8.740568436555309
       },
       {
         "bandwidth_km": 100,
         "background": 0.001,
-        "tune_log_score": -10.36564161517248
+        "tune_log_score": -10.84352315096208
       },
       {
         "bandwidth_km": 100,
         "background": 0.01,
-        "tune_log_score": -9.488350711302333
+        "tune_log_score": -9.878795972685126
       },
       {
         "bandwidth_km": 100,
         "background": 0.03,
-        "tune_log_score": -9.07879423189171
+        "tune_log_score": -9.42679336054897
       },
       {
         "bandwidth_km": 100,
         "background": 0.1,
-        "tune_log_score": -8.659414329010975
+        "tune_log_score": -8.958512516742893
       },
       {
         "bandwidth_km": 100,
         "background": 0.3,
-        "tune_log_score": -8.379124620421557
+        "tune_log_score": -8.625298846530033
       },
       {
         "bandwidth_km": 100,
         "background": 0.5,
-        "tune_log_score": -8.370375851874908
+        "tune_log_score": -8.582100033552091
       },
       {
         "bandwidth_km": 200,
         "background": 0.001,
-        "tune_log_score": -9.824244303757494
+        "tune_log_score": -10.351165967005642
       },
       {
         "bandwidth_km": 200,
         "background": 0.01,
-        "tune_log_score": -9.168719308464318
+        "tune_log_score": -9.588504789277447
       },
       {
         "bandwidth_km": 200,
         "background": 0.03,
-        "tune_log_score": -8.864315455786834
+        "tune_log_score": -9.232128916417969
       },
       {
         "bandwidth_km": 200,
         "background": 0.1,
-        "tune_log_score": -8.559541446453665
+        "tune_log_score": -8.867643988230931
       },
       {
         "bandwidth_km": 200,
         "background": 0.3,
-        "tune_log_score": -8.387573674879361
+        "tune_log_score": -8.632170467070603
       },
       {
         "bandwidth_km": 200,
         "background": 0.5,
-        "tune_log_score": -8.43658190397205
+        "tune_log_score": -8.641537502905413
       },
       {
         "bandwidth_km": 400,
         "background": 0.001,
-        "tune_log_score": -9.559022156426964
+        "tune_log_score": -10.031132752537395
       },
       {
         "bandwidth_km": 400,
         "background": 0.01,
-        "tune_log_score": -9.099474602077239
+        "tune_log_score": -9.48598727913533
       },
       {
         "bandwidth_km": 400,
         "background": 0.03,
-        "tune_log_score": -8.883427665813086
+        "tune_log_score": -9.22623165284269
       },
       {
         "bandwidth_km": 400,
         "background": 0.1,
-        "tune_log_score": -8.667419519477965
+        "tune_log_score": -8.957055030853764
       },
       {
         "bandwidth_km": 400,
         "background": 0.3,
-        "tune_log_score": -8.567591405538407
+        "tune_log_score": -8.797622402232024
       },
       {
         "bandwidth_km": 400,
         "background": 0.5,
-        "tune_log_score": -8.646818774427423
+        "tune_log_score": -8.838472601875099
       }
     ]
   },
   "osv5m_baseline": {
     "test": {
-      "log_score": -5.57078124771852,
-      "times_blind": 156.7245070620729,
-      "top1": 0.29564315352697096,
-      "top10": 0.5674273858921162,
-      "best_cell_median_miss_km": 173.28014742122298,
-      "cover50": 0.4854771784232365,
-      "area50_km2": 49573.73862035264,
-      "cover90": 0.9087370770549493,
-      "area90_km2": 340092371.51515937,
-      "bandwidth_km": 50,
+      "log_score": -5.54381237991494,
+      "times_blind": 161.0086998270576,
+      "top1": 0.304,
+      "top10": 0.552,
+      "best_cell_median_miss_km": 166.22001578131986,
+      "cover50": 0.595,
+      "area50_km2": 136327.78120596975,
+      "cover90": 0.9342488883824545,
+      "area90_km2": 340092371.51515925,
+      "bandwidth_km": 100,
       "background": 0.3,
-      "n_test": 964,
+      "n_test": 1000,
       "n_candidates": 200
     },
     "grid": [
       {
         "bandwidth_km": 25,
         "background": 0.001,
-        "tune_log_score": -8.299702755745235
+        "tune_log_score": -8.552853963730518
       },
       {
         "bandwidth_km": 25,
         "background": 0.01,
-        "tune_log_score": -7.404609505512226
+        "tune_log_score": -7.628832106264808
       },
       {
         "bandwidth_km": 25,
         "background": 0.03,
-        "tune_log_score": -6.984660730252786
+        "tune_log_score": -7.195265981140781
       },
       {
         "bandwidth_km": 25,
         "background": 0.1,
-        "tune_log_score": -6.553241261861022
+        "tune_log_score": -6.748513099489772
       },
       {
         "bandwidth_km": 25,
         "background": 0.3,
-        "tune_log_score": -6.2650718774163305
+        "tune_log_score": -6.443689995054537
       },
       {
         "bandwidth_km": 25,
         "background": 0.5,
-        "tune_log_score": -6.258900591224472
+        "tune_log_score": -6.426182277958107
       },
       {
         "bandwidth_km": 50,
         "background": 0.001,
-        "tune_log_score": -6.879768167240396
+        "tune_log_score": -7.033276967794531
       },
       {
         "bandwidth_km": 50,
         "background": 0.01,
-        "tune_log_score": -6.271250204734216
+        "tune_log_score": -6.419192180002332
       },
       {
         "bandwidth_km": 50,
         "background": 0.03,
-        "tune_log_score": -5.988700903554924
+        "tune_log_score": -6.132596487578339
       },
       {
         "bandwidth_km": 50,
         "background": 0.1,
-        "tune_log_score": -5.711638489879941
+        "tune_log_score": -5.8492997802230695
       },
       {
         "bandwidth_km": 50,
         "background": 0.3,
-        "tune_log_score": -5.580188034665293
+        "tune_log_score": -5.7094260046355245
       },
       {
         "bandwidth_km": 50,
         "background": 0.5,
-        "tune_log_score": -5.66769842921062
+        "tune_log_score": -5.790835168408769
       },
       {
         "bandwidth_km": 100,
         "background": 0.001,
-        "tune_log_score": -6.524576322263589
+        "tune_log_score": -6.361958257661753
       },
       {
         "bandwidth_km": 100,
         "background": 0.01,
-        "tune_log_score": -6.096651047540491
+        "tune_log_score": -5.980509302402508
       },
       {
         "bandwidth_km": 100,
         "background": 0.03,
-        "tune_log_score": -5.896813500085902
+        "tune_log_score": -5.803231289940872
       },
       {
         "bandwidth_km": 100,
         "background": 0.1,
-        "tune_log_score": -5.707413808806816
+        "tune_log_score": -5.639153084648314
       },
       {
         "bandwidth_km": 100,
         "background": 0.3,
-        "tune_log_score": -5.658622949104129
+        "tune_log_score": -5.615639417814936
       },
       {
         "bandwidth_km": 100,
         "background": 0.5,
-        "tune_log_score": -5.792834320144899
+        "tune_log_score": -5.764209406085847
       },
       {
         "bandwidth_km": 200,
         "background": 0.001,
-        "tune_log_score": -6.459401891458475
+        "tune_log_score": -6.331084681945446
       },
       {
         "bandwidth_km": 200,
         "background": 0.01,
-        "tune_log_score": -6.200528324683035
+        "tune_log_score": -6.094327686616088
       },
       {
         "bandwidth_km": 200,
         "background": 0.03,
-        "tune_log_score": -6.079440827181933
+        "tune_log_score": -5.9851599848940005
       },
       {
         "bandwidth_km": 200,
         "background": 0.1,
-        "tune_log_score": -5.977834384265369
+        "tune_log_score": -5.897914567709949
       },
       {
         "bandwidth_km": 200,
         "background": 0.3,
-        "tune_log_score": -6.018009683370717
+        "tune_log_score": -5.9530271245683
       },
       {
         "bandwidth_km": 200,
         "background": 0.5,
-        "tune_log_score": -6.204433966147069
+        "tune_log_score": -6.148457492997193
       },
       {
         "bandwidth_km": 400,
         "background": 0.001,
-        "tune_log_score": -6.874922644306016
+        "tune_log_score": -6.803689063968952
       },
       {
         "bandwidth_km": 400,
         "background": 0.01,
-        "tune_log_score": -6.714318576686882
+        "tune_log_score": -6.658181956331385
       },
       {
         "bandwidth_km": 400,
         "background": 0.03,
-        "tune_log_score": -6.636889804293355
+        "tune_log_score": -6.587989974369216
       },
       {
         "bandwidth_km": 400,
         "background": 0.1,
-        "tune_log_score": -6.579424231050905
+        "tune_log_score": -6.53900357256801
       },
       {
         "bandwidth_km": 400,
         "background": 0.3,
-        "tune_log_score": -6.659915996398755
+        "tune_log_score": -6.627456783786112
       },
       {
         "bandwidth_km": 400,
         "background": 0.5,
-        "tune_log_score": -6.868812534411845
+        "tune_log_score": -6.840540691315102
       }
     ]
   },
   "geoclip": {
     "test": {
-      "log_score": -6.523762332666745,
-      "times_blind": 60.43137640514106,
-      "top1": 0.06224066390041494,
-      "top10": 0.20850622406639005,
-      "best_cell_median_miss_km": 1181.2339260720769,
-      "cover50": 0.39730290456431533,
-      "area50_km2": 532917.6901687909,
-      "cover90": 0.8890041493775933,
-      "area90_km2": 14264843.288006471,
+      "log_score": -6.473640199550684,
+      "times_blind": 63.537518890254354,
+      "top1": 0.052,
+      "top10": 0.226,
+      "best_cell_median_miss_km": 1109.0113333803174,
+      "cover50": 0.402,
+      "area50_km2": 545311.124823879,
+      "cover90": 0.893,
+      "area90_km2": 14308220.30929928,
       "bandwidth_km": 100,
       "background": 0.1,
-      "n_test": 964,
+      "n_test": 1000,
       "n_candidates": 1000
     },
     "grid": [
       {
         "bandwidth_km": 25,
         "background": 0.001,
-        "tune_log_score": -8.55634355128276
+        "tune_log_score": -8.664658594939102
       },
       {
         "bandwidth_km": 25,
         "background": 0.01,
-        "tune_log_score": -7.860130773433954
+        "tune_log_score": -7.961500307033668
       },
       {
         "bandwidth_km": 25,
         "background": 0.03,
-        "tune_log_score": -7.538832364318623
+        "tune_log_score": -7.6367444190649065
       },
       {
         "bandwidth_km": 25,
         "background": 0.1,
-        "tune_log_score": -7.222212594304256
+        "tune_log_score": -7.315889229329883
       },
       {
         "bandwidth_km": 25,
         "background": 0.3,
-        "tune_log_score": -7.056540599866769
+        "tune_log_score": -7.144924919842449
       },
       {
         "bandwidth_km": 25,
         "background": 0.5,
-        "tune_log_score": -7.126343108967938
+        "tune_log_score": -7.210611170611191
       },
       {
         "bandwidth_km": 50,
         "background": 0.001,
-        "tune_log_score": -7.298688942926002
+        "tune_log_score": -7.347956757351272
       },
       {
         "bandwidth_km": 50,
         "background": 0.01,
-        "tune_log_score": -6.911017446086703
+        "tune_log_score": -6.960615472119795
       },
       {
         "bandwidth_km": 50,
         "background": 0.03,
-        "tune_log_score": -6.7370552180231345
+        "tune_log_score": -6.787324368968101
       },
       {
         "bandwidth_km": 50,
         "background": 0.1,
-        "tune_log_score": -6.584848499670556
+        "tune_log_score": -6.6359385826705815
       },
       {
         "bandwidth_km": 50,
         "background": 0.3,
-        "tune_log_score": -6.584629995070123
+        "tune_log_score": -6.635264623953869
       },
       {
         "bandwidth_km": 50,
         "background": 0.5,
-        "tune_log_score": -6.7518981171757195
+        "tune_log_score": -6.800675078175817
       },
       {
         "bandwidth_km": 100,
         "background": 0.001,
-        "tune_log_score": -6.682998253898711
+        "tune_log_score": -6.751715509720769
       },
       {
         "bandwidth_km": 100,
         "background": 0.01,
-        "tune_log_score": -6.497122922163668
+        "tune_log_score": -6.555252458727363
       },
       {
         "bandwidth_km": 100,
         "background": 0.03,
-        "tune_log_score": -6.4196885601195035
+        "tune_log_score": -6.473072899238388
       },
       {
         "bandwidth_km": 100,
         "background": 0.1,
-        "tune_log_score": -6.375626338666562
+        "tune_log_score": -6.423409008339648
       },
       {
         "bandwidth_km": 100,
         "background": 0.3,
-        "tune_log_score": -6.4833416885756705
+        "tune_log_score": -6.525057267618851
       },
       {
         "bandwidth_km": 100,
         "background": 0.5,
-        "tune_log_score": -6.712153187262633
+        "tune_log_score": -6.7500230690742935
       },
       {
         "bandwidth_km": 200,
         "background": 0.001,
-        "tune_log_score": -6.6418479706015985
+        "tune_log_score": -6.682991131442037
       },
       {
         "bandwidth_km": 200,
         "background": 0.01,
-        "tune_log_score": -6.5663948810361354
+        "tune_log_score": -6.604656758704537
       },
       {
         "bandwidth_km": 200,
         "background": 0.03,
-        "tune_log_score": -6.5395477378372
+        "tune_log_score": -6.57587866337081
       },
       {
         "bandwidth_km": 200,
         "background": 0.1,
-        "tune_log_score": -6.54998186547578
+        "tune_log_score": -6.582563164626886
       },
       {
         "bandwidth_km": 200,
         "background": 0.3,
-        "tune_log_score": -6.7106914764314185
+        "tune_log_score": -6.736917041267335
       },
       {
         "bandwidth_km": 200,
         "background": 0.5,
-        "tune_log_score": -6.968846510917259
+        "tune_log_score": -6.990530249578912
       },
       {
         "bandwidth_km": 400,
         "background": 0.001,
-        "tune_log_score": -6.966067856210907
+        "tune_log_score": -6.996806717874588
       },
       {
         "bandwidth_km": 400,
         "background": 0.01,
-        "tune_log_score": -6.935192789061105
+        "tune_log_score": -6.9674363367403815
       },
       {
         "bandwidth_km": 400,
         "background": 0.03,
-        "tune_log_score": -6.928218529310415
+        "tune_log_score": -6.959798517682908
       },
       {
         "bandwidth_km": 400,
         "background": 0.1,
-        "tune_log_score": -6.958554188330194
+        "tune_log_score": -6.987538361661612
       },
       {
         "bandwidth_km": 400,
         "background": 0.3,
-        "tune_log_score": -7.135822724546227
+        "tune_log_score": -7.158968619287817
       },
       {
         "bandwidth_km": 400,
         "background": 0.5,
-        "tune_log_score": -7.401436283745923
+        "tune_log_score": -7.419649608143457
       }
     ]
   }

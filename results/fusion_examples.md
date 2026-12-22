@@ -2,98 +2,98 @@
 
 Push = weight x log(how many times more likely than a blind guess the source rates the fused answer's hexagon). Positive pushes argued for the answer, negative against. Photos: https://www.mapillary.com/app/?pKey=<id> (CC-BY-SA).
 
-## Photo 1236538473428751
+## Photo 134385308698137
 
-Answer: Svalbard and Jan Mayen (48% sure); truth Greenland (wrong); best hexagon 2,227 km from the truth. Looks 19% like a road photo. Text clues: none.
-
-| Source | Weight | Push | Its own top country |
-|---|---|---|---|
-| GeoCLIP | 0.49 | +3.0 | Greenland (57%) |
-| PLONK (Flickr) | 0.42 | +1.7 | Greenland (30%) |
-| StreetCLIP countries | 0.30 | +1.5 | Greenland (80%) |
-| OSV-5M baseline | 0.11 | +0.8 | Svalbard and Jan Mayen (62%) |
-| PLONK (road) | 0.11 | +0.7 | Svalbard and Jan Mayen (20%) |
-
-## Photo 155502610500887
-
-Answer: Senegal (39% sure); truth Senegal (right); best hexagon 57 km from the truth. Looks 100% like a road photo. Text clues: none.
+Answer: Portugal (21% sure); truth Albania (wrong); best hexagon 2,339 km from the truth. Looks 96% like a road photo. Text clues: none.
 
 | Source | Weight | Push | Its own top country |
 |---|---|---|---|
-| StreetCLIP countries | 0.68 | +4.4 | Guinea-Bissau (26%) |
-| PLONK (road) | 0.41 | +3.4 | Senegal (23%) |
-| OSV-5M baseline | 0.36 | +3.0 | Senegal (29%) |
-| GeoCLIP | 0.03 | +0.1 | Brazil (50%) |
-| PLONK (Flickr) | 0.05 | -0.1 | Australia (63%) |
+| PLONK (road) | 0.43 | +2.7 | Italy (15%) |
+| OSV-5M baseline | 0.31 | +2.4 | Portugal (34%) |
+| StreetCLIP countries | 0.64 | +2.1 | Greece (8%) |
+| PLONK (Flickr) | 0.06 | -0.1 | United States (70%) |
+| GeoCLIP | 0.05 | +0.1 | United States (61%) |
 
-## Photo 157414909690443
+## Photo 170561721523272
 
-Answer: Mali (24% sure); truth Mali (right); best hexagon 712 km from the truth. Looks 97% like a road photo. Text clues: none.
-
-| Source | Weight | Push | Its own top country |
-|---|---|---|---|
-| StreetCLIP countries | 0.67 | +3.9 | South Sudan (20%) |
-| PLONK (road) | 0.40 | +2.1 | Mali (54%) |
-| OSV-5M baseline | 0.35 | -0.4 | Mali (69%) |
-| GeoCLIP | 0.05 | +0.2 | Senegal (18%) |
-| PLONK (Flickr) | 0.06 | -0.1 | South Africa (16%) |
-
-## Photo 182650110307267
-
-Answer: Japan (99% sure); truth Japan (right); best hexagon 18 km from the truth. Looks 95% like a road photo. Text clues: none.
+Answer: Ecuador (27% sure); truth Colombia (wrong); best hexagon 1,933 km from the truth. Looks 100% like a road photo. Text clues: none.
 
 | Source | Weight | Push | Its own top country |
 |---|---|---|---|
-| PLONK (road) | 0.39 | +3.2 | Japan (69%) |
-| StreetCLIP countries | 0.66 | +3.2 | Japan (93%) |
-| OSV-5M baseline | 0.34 | +3.0 | Japan (70%) |
-| PLONK (Flickr) | 0.07 | +0.5 | Japan (69%) |
-| GeoCLIP | 0.06 | +0.4 | Japan (89%) |
+| PLONK (road) | 0.45 | +3.2 | Guatemala (23%) |
+| StreetCLIP countries | 0.66 | +2.2 | Peru (41%) |
+| OSV-5M baseline | 0.32 | +1.1 | Mexico (14%) |
+| GeoCLIP | 0.02 | +0.1 | Mexico (22%) |
+| PLONK (Flickr) | 0.03 | +0.1 | Peru (39%) |
 
-## Photo 420727552327397
+## Photo 171508578222575
 
-Answer: Thailand (66% sure); truth Thailand (right); best hexagon 20 km from the truth. Looks 99% like a road photo. Text clues: none.
-
-| Source | Weight | Push | Its own top country |
-|---|---|---|---|
-| StreetCLIP countries | 0.68 | +3.7 | Thailand (61%) |
-| OSV-5M baseline | 0.36 | +2.9 | Thailand (37%) |
-| PLONK (road) | 0.41 | +2.8 | Thailand (53%) |
-| PLONK (Flickr) | 0.05 | +0.2 | Thailand (40%) |
-| GeoCLIP | 0.03 | +0.1 | Thailand (61%) |
-
-## Photo 703888921010289
-
-Answer: Guinea-Bissau (41% sure); truth Guinea-Bissau (right); best hexagon 43 km from the truth. Looks 100% like a road photo. Text clues: none.
+Answer: Kiribati (40% sure); truth Maldives (wrong); best hexagon 10,684 km from the truth. Looks 98% like a road photo. Text clues: none.
 
 | Source | Weight | Push | Its own top country |
 |---|---|---|---|
-| StreetCLIP countries | 0.68 | +3.8 | Guinea (12%) |
-| PLONK (road) | 0.41 | +3.2 | Guinea-Bissau (18%) |
-| OSV-5M baseline | 0.36 | +2.9 | Guinea-Bissau (22%) |
-| GeoCLIP | 0.03 | +0.1 | Ghana (11%) |
-| PLONK (Flickr) | 0.05 | +0.1 | Tanzania (17%) |
+| StreetCLIP countries | 0.65 | +3.9 | Kiribati (88%) |
+| PLONK (road) | 0.44 | -0.5 | Thailand (12%) |
+| OSV-5M baseline | 0.31 | -0.4 | Malaysia (18%) |
+| GeoCLIP | 0.04 | +0.1 | New Caledonia (15%) |
+| PLONK (Flickr) | 0.05 | -0.1 | United States (33%) |
 
-## Photo 734969150493813
+## Photo 1979924955729830
 
-Answer: Sri Lanka (65% sure); truth Sao Tome and Principe (wrong); best hexagon 8,269 km from the truth. Looks 99% like a road photo. Text clues: none.
-
-| Source | Weight | Push | Its own top country |
-|---|---|---|---|
-| StreetCLIP countries | 0.68 | +3.3 | Sao Tome and Principe (43%) |
-| PLONK (road) | 0.41 | +3.0 | Sri Lanka (36%) |
-| OSV-5M baseline | 0.36 | +1.7 | Ghana (23%) |
-| GeoCLIP | 0.03 | +0.2 | India (55%) |
-| PLONK (Flickr) | 0.05 | -0.1 | Indonesia (29%) |
-
-## Photo 807261933255717
-
-Answer: Denmark (79% sure); truth Denmark (right); best hexagon 19 km from the truth. Looks 100% like a road photo. Text clues: none.
+Answer: Ghana (22% sure); truth Gabon (wrong); best hexagon 1,071 km from the truth. Looks 100% like a road photo. Text clues: none.
 
 | Source | Weight | Push | Its own top country |
 |---|---|---|---|
-| StreetCLIP countries | 0.68 | +4.3 | Denmark (46%) |
-| PLONK (road) | 0.41 | +3.1 | Denmark (50%) |
-| OSV-5M baseline | 0.36 | +3.0 | Denmark (58%) |
-| PLONK (Flickr) | 0.05 | +0.2 | Germany (47%) |
-| GeoCLIP | 0.03 | +0.2 | Sweden (60%) |
+| StreetCLIP countries | 0.66 | +3.2 | Ghana (28%) |
+| PLONK (road) | 0.45 | +2.4 | Angola (35%) |
+| OSV-5M baseline | 0.32 | +1.3 | Egypt (56%) |
+| GeoCLIP | 0.02 | +0.1 | Brazil (10%) |
+| PLONK (Flickr) | 0.04 | +0.1 | Brazil (9%) |
+
+## Photo 403454378283528
+
+Answer: Nicaragua (68% sure); truth Nicaragua (right); best hexagon 37 km from the truth. Looks 99% like a road photo. Text clues: none.
+
+| Source | Weight | Push | Its own top country |
+|---|---|---|---|
+| PLONK (road) | 0.45 | +3.5 | Nicaragua (54%) |
+| StreetCLIP countries | 0.65 | +2.8 | Mexico (43%) |
+| OSV-5M baseline | 0.31 | +2.7 | Nicaragua (50%) |
+| GeoCLIP | 0.03 | +0.1 | Mexico (40%) |
+| PLONK (Flickr) | 0.04 | -0.0 | South Africa (16%) |
+
+## Photo 623614365354723
+
+Answer: Solomon Islands (78% sure); truth Solomon Islands (right); best hexagon 512 km from the truth. Looks 99% like a road photo. Text clues: none.
+
+| Source | Weight | Push | Its own top country |
+|---|---|---|---|
+| StreetCLIP countries | 0.65 | +3.0 | Solomon Islands (20%) |
+| OSV-5M baseline | 0.31 | +2.8 | Solomon Islands (66%) |
+| PLONK (road) | 0.45 | +2.2 | Solomon Islands (44%) |
+| PLONK (Flickr) | 0.04 | -0.0 | Brazil (19%) |
+| GeoCLIP | 0.03 | -0.0 | Papua New Guinea (14%) |
+
+## Photo 670653370990735
+
+Answer: Chile (86% sure); truth Chile (right); best hexagon 41 km from the truth. Looks 100% like a road photo. Text clues: none.
+
+| Source | Weight | Push | Its own top country |
+|---|---|---|---|
+| PLONK (road) | 0.45 | +3.7 | Chile (61%) |
+| StreetCLIP countries | 0.66 | +3.0 | Chile (69%) |
+| OSV-5M baseline | 0.32 | +2.8 | Chile (65%) |
+| GeoCLIP | 0.02 | +0.1 | Argentina (30%) |
+| PLONK (Flickr) | 0.03 | -0.0 | India (50%) |
+
+## Photo 813650882603305
+
+Answer: Mali (54% sure); truth Mali (right); best hexagon 334 km from the truth. Looks 100% like a road photo. Text clues: none.
+
+| Source | Weight | Push | Its own top country |
+|---|---|---|---|
+| StreetCLIP countries | 0.66 | +3.2 | Burkina Faso (22%) |
+| PLONK (road) | 0.45 | +3.2 | Mali (47%) |
+| OSV-5M baseline | 0.32 | +1.6 | Mali (65%) |
+| PLONK (Flickr) | 0.03 | +0.2 | Burkina Faso (11%) |
+| GeoCLIP | 0.02 | -0.1 | Burkina Faso (20%) |

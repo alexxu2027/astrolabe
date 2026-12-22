@@ -4,7 +4,7 @@ OSV-5M street photos (2,000, balanced by country). Background: over land (14,350
 
 | Model | Bandwidth | Background | Log score | x blind | Top-1 cell | Top-10 cells | 50% region holds truth | 50% region size | 90% region holds truth | 90% region size | Best-cell miss |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| PLONK (road) | 50 km | 0.1 | -4.60 | 414 | 23.5% | 58.4% | 49% | 61,967 km² | 83% | 1,164,983 km² | 163 km |
-| PLONK (Flickr) | 100 km | 0.5 | -8.13 | 12 | 2.9% | 10.7% | 50% | 6,252,488 km² | 91% | 146,224,294 km² | 3,298 km |
-| OSV-5M baseline | 50 km | 0.3 | -5.26 | 214 | 29.6% | 56.7% | 49% | 49,574 km² | 91% | 120,191,928 km² | 173 km |
-| GeoCLIP | 100 km | 0.1 | -6.41 | 68 | 6.2% | 20.9% | 40% | 532,918 km² | 88% | 11,848,124 km² | 1,181 km |
+| PLONK (road) | 50 km | 0.1 | -4.60 | 413 | 24.4% | 59.8% | 51% | 61,967 km² | 82% | 1,127,803 km² | 152 km |
+| PLONK (Flickr) | 100 km | 0.5 | -7.96 | 14 | 3.2% | 11.2% | 54% | 6,072,783 km² | 92% | 146,051,924 km² | 2,669 km |
+| OSV-5M baseline | 100 km | 0.3 | -5.30 | 206 | 30.4% | 55.2% | 60% | 136,328 km² | 93% | 120,438,040 km² | 166 km |
+| GeoCLIP | 100 km | 0.1 | -6.37 | 71 | 5.2% | 22.6% | 40% | 545,311 km² | 88% | 11,779,960 km² | 1,109 km |
