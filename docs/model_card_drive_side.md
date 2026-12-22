@@ -4,7 +4,7 @@ Says whether traffic in a street photo keeps left or right. Built for Astrolabe 
 
 - **Network:** ConvNeXt-Tiny (`timm/convnext_tiny.in12k`, Apache-2.0), fine-tuned in PyTorch (`scripts/train_drive_side.py`, settings in `conf/drive_side.yaml`). 4 passes of 150,000 draws, about 80 minutes on an RTX 3050.
 - **Training photos:** 186,548 OSV-5M photos (CC BY-SA 4.0) from 200 countries, faces blurred. OSV-5M's own driving-side column is wrong for eight places and was replaced (`src/astrolabe/driving.py`, checked against Wikidata).
-- **Against learning countries instead of traffic:** half the photos are mirrored with the label swapped, left and right countries are drawn equally often, and ten countries were never trained on. The final pass was kept; none was picked by its score.
+- **Against learning countries instead of traffic:** half the photos are mirrored with the label swapped, left and right countries are drawn equally often, and ten countries were never trained on. The final pass was kept; none was picked by its score. Trained the same way but without mirroring, a second model scored 2.7 points lower on the held-out countries (range 1.8 to 3.5) and lower in all ten; both answer each photo together with its mirror image (`results/drive_side_compare.json`).
 
 ## Results on 20,957 photos from the ten unseen countries
 

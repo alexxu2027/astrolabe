@@ -7,7 +7,7 @@ All driving-side comparisons use the same 20,957 photos from the same ten countr
 | Decided | Run | Question | What would answer it | Result |
 |---|---|---|---|---|
 | 2026-12-21 | `drive_side` | Can a network read the driving side in countries it never saw? | Clearly above 50% | 80.1% (77.8 to 82.3) |
-| 2026-12-22 | `drive_side_no_mirror` | Is the mirror trick worth it? Same photos and settings, without mirroring in training. | The range of the difference stays below zero | |
+| 2026-12-22 | `drive_side_no_mirror` | Is the mirror trick worth it? Same photos and settings, without mirroring in training. | The range of the difference stays below zero | **Yes.** 77.5% without it, against 80.1%: 2.7 points worse (1.8 to 3.5), and worse in all ten countries. One training run each, so the range covers the choice of countries, not luck in training. |
 | 2026-12-22 | `drive_side_f0` to `f4` | Five models on about three times the photos, each skipping a fifth of all countries. They judge the clue (`clue_rule.md`). | Pooled accuracy near 80%, no group far below | |
 | 2026-12-22 | `drive_side_60` | Do three times the photos help? Same settings and number of steps as `drive_side`. | The range of the difference stays above zero | |
 | 2026-12-22 | `scene` | Can a network read climate, land cover, soil and distance to the sea in countries it never saw? | For each: better than always naming the commonest kind. Otherwise it only recognises countries. | |
