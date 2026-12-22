@@ -339,7 +339,7 @@ Decisions waiting for Alex:
 ### 4a: face blurring (done 2026-12-21)
 
 - `src/astrolabe/faces.py`: YuNet (OpenCV model zoo, MIT, runs on the CPU) finds faces at two sizes; each is shrunk to 5 x 5 colour blocks and smoothed, so the detail is gone, not just hidden.
-- `scripts/find_faces.py` finds a detected face in 1,119 of the 2,997 everyday photos and 39 of the 2,000 road photos. 120 detections were checked by eye: mostly real faces, plus harmless extras such as statues. **How many faces it misses was not measured.**
+- `scripts/find_faces.py` finds a detected face in 1,119 of the 2,997 everyday photos and 39 of the 2,000 road photos. 120 detections were checked by eye: mostly real faces, plus harmless extras such as statues. Misses were measured on 2026-12-22, see below.
 - `scripts/blur_cost.py`: the same 500 everyday photos with faces, as they are and blurred. Share of guesses within 200 km (`results/blur_cost_im2gps3k.json`):
 
 | Model | As is | Blurred | Change in points (95% range) |
@@ -383,6 +383,14 @@ Decisions waiting for Alex:
 3. Before fusing driving side: `uv run python scripts/train_folds.py` trains five versions, each skipping a fifth of the countries (43,317 photos per group), so every photo is judged by a model that never saw its country. About 80 minutes each; needs a free graphics card; safe to stop and restart. **Written and tried for two steps on the processor, not trained yet.**
 4. The rule for keeping a clue is in `docs/clue_rule.md` (code: `src/astrolabe/keep.py`), written before any trained clue was fused. `fuse.py` now also saves each test photo's score to `data/blurred/` so clues can be compared photo by photo.
 5. Then calibrate, including "not sure" when no road is visible.
+
+### Ready for the driving-side clue, and two findings (2026-12-22)
+
+- **Clue code, off by default:** `sources.side_clue` turns the model's answer into a map clue; `fuse.py --clue drive_side` adds it and writes to `results/with_drive_side/`; `why.py` mentions the side when the model is at least 80% sure. Order once the five models exist: `predict_drive_side.py` per test set, `fuse.py`, `fuse.py --clue drive_side`, `judge_clue.py`. Tested with made-up answers only; `fuse.py` has not been run since the change.
+- **Confidence code:** `src/astrolabe/calibrate.py` and `scripts/confidence.py` pick the "confident" and "fairly sure" bars on the tune halves and check them on the test halves. The 90% and 70% targets are placeholders for Alex to set. Needs the rerun first.
+- **Missed faces, by eye:** 180 random photos looked at after blurring. In 4 of 144 everyday photos at least one recognisable face was left (about 7 faces; roughly 270 boxes were blurred in the same photos), nearly all in profile, tilted or lying down. None seen in 36 road photos. Tiny faces in crowds can't be judged this way. Searching each photo turned 90 degrees both ways, at a score of 0.7, finds about half of the missed ones and adds a needless blur to roughly one photo in 15. Not adopted yet; best decided **before** the rerun.
+- **Leak: coordinates printed on road photos.** Some dashcams print the position on the picture. The earlier OCR finds something like that on 21 of the 2,000 road photos, about 17 of them actual coordinates (checked one against its label: exact). The text clues don't read coordinates, but models trained on OSV-5M might. The sealed road set and the training photos come from the same source. Not fixed yet.
+- Some road photos are stored on their side or upside down, which the driving-side model was not trained for.
 
 ### 4d groundwork: what we may use to find objects (checked 2026-12-22)
 

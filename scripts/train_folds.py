@@ -24,8 +24,9 @@ import torch
 from omegaconf import OmegaConf
 from torch.utils.data import DataLoader
 
+from astrolabe.calibrate import fit_temperature
 from astrolabe.datasets import ROOT
-from astrolabe.driveside import DriveSide, by_country, held_out_countries, left_logit, load_manifest, to_input
+from astrolabe.driveside import DriveSide, by_country, held_out_countries, left_logit, load_manifest, to_input, weights
 from astrolabe.trainset import BIG
 
 K = 5
@@ -89,13 +90,16 @@ def main() -> None:
     assert df["logit"].notna().all()
     df[["id", "country", "drives_left", "logit"]].to_parquet(BIG / "runs" / "drive_side_folds.parquet", index=False)
 
+    # How far to trust the size of the evidence. Fitted here, on photos no test set shares.
+    temperature = fit_temperature(df["logit"], df["drives_left"], weights(df))
     ok = ((df["logit"] > 0) == df["drives_left"]).to_numpy()
     size = df.groupby("country")["id"].transform("size")
     big = (size >= 30).to_numpy()  # a country with a handful of photos has no meaningful accuracy
     sure = df["logit"].abs()
     out = {"all_countries_with_30_photos": by_country(df[big], ok[big]),
            "surest_half": float(ok[sure >= sure.median()].mean()),
-           "surest_quarter": float(ok[sure >= sure.quantile(0.75)].mean()), "models": K}
+           "surest_quarter": float(ok[sure >= sure.quantile(0.75)].mean()), "models": K,
+           "temperature": temperature}
     (ROOT / "results" / "drive_side_folds.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in out["all_countries_with_30_photos"].items() if k != "by_country"}, indent=2))
 

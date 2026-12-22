@@ -18,7 +18,8 @@ from .fusion import CountryTable, Stack, explain, fuse
 SHORT = {"plonk": "PLONK (road-trained)", "plonk_yfcc": "PLONK (Flickr-trained)",
          "osv5m_baseline": "the OSV-5M model", "geoclip": "GeoCLIP", "streetclip": "StreetCLIP's country guess",
          "script": "the writing system in the photo", "language": "the language of the text",
-         "web_phone": "a web address or phone code", "place": "a place name in the text"}
+         "web_phone": "a web address or phone code", "place": "a place name in the text",
+         "drive_side": "the side of the road people drive on"}
 SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": "Greek", "Deva": "Devanagari",
                 "Beng": "Bengali", "Thai": "Thai", "Hani": "Chinese characters", "Kana": "Japanese",
                 "Hang": "Korean", "Telu": "Telugu", "Knda": "Kannada", "Taml": "Tamil", "Geor": "Georgian",
@@ -26,6 +27,7 @@ SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": 
                 "Sinh": "Sinhala", "Guru": "Gurmukhi", "Gujr": "Gujarati", "Mlym": "Malayalam"}
 
 CONFIDENT, FAIRLY_SURE = 0.8, 0.5
+SIDE_SURE = 0.8  # mention the driving side only when the model is at least this sure
 PUSH_FOR, PUSH_AGAINST = 0.5, -0.3  # pushes are in natural-log units: 0.5 is ~1.6x, -0.3 is ~0.74x
 
 
@@ -86,9 +88,14 @@ def explain_photo(st: Stack, weights, table: CountryTable, g: float, sources: li
             bits.append("a web or phone code for " + _join([country_name(c) for c in text["web_phone"]["codes"]]))
         if bits:
             sentences.append("Text in the photo: " + _join(bits) + ".")
+    side = (text or {}).get("drive_side")
+    if side and max(side["p_left"], 1 - side["p_left"]) >= SIDE_SURE and any(p["source"] == "drive_side" for p in used):
+        p = max(side["p_left"], 1 - side["p_left"])
+        sentences.append(f"Traffic seems to drive on the {'left' if side['p_left'] > 0.5 else 'right'} ({p:.0%} sure).")
     # Other views: a used source whose own pick was another country (it may still have backed this
     # area, e.g. a border region), or that argued against the answer outright.
-    other = [p for p in used if (p["own"] != country and p["own_p"] >= 0.3) or p["push"] <= PUSH_AGAINST]
+    other = [p for p in used if p["source"] != "drive_side"
+             and ((p["own"] != country and p["own_p"] >= 0.3) or p["push"] <= PUSH_AGAINST)]
     other = sorted(other, key=lambda p: (p["push"], -p["weight"]))[:2]
     if other:
         sentences.append("Other views: " + _join([

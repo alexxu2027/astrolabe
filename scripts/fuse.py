@@ -24,7 +24,11 @@ Writes results/fusion_comparison.md, fusion_metrics.json, fusion_model.json (eve
 needed at run time; see fusion.FusionModel) and fusion_examples.md (explanations for a few OSV-5M road photos; no
 per-photo Im2GPS3k output is written, as those photos are not ours to show).
 
-Usage: uv run python scripts/fuse.py [--workers 4]
+With --clue drive_side, our driving-side clue joins the sources and everything is
+written to results/with_drive_side/ instead, so the two can be compared
+(scripts/judge_clue.py) before the clue is adopted.
+
+Usage: uv run python scripts/fuse.py [--workers 4] [--clue drive_side]
 """
 
 from __future__ import annotations
@@ -51,9 +55,10 @@ from astrolabe.geo import haversine_km  # noqa: E402
 from astrolabe.hexmap import Base, cell_area_km2, num_cells  # noqa: E402
 from astrolabe.sources import (CLUE_MASS, CLUE_MAX, EVERYDAY_PROMPTS, IMAGE_SOURCES, LABELS,  # noqa: E402
                                MAP_SOURCES, PLACE_BANDWIDTH_KM, ROAD_PROMPTS, SOURCES, TEXT_SOURCES,
-                               describe_text, load_text_clues, source_maps, streetclip_clue, text_map)
+                               TRAINED_SOURCES, describe_text, enable, load_side_clues, load_text_clues, source_maps, streetclip_clue, text_map)
 
 RESULTS = ROOT / "results"
+OUT = RESULTS  # where this run writes; changed by --clue
 RES = 3
 DATASETS = ["osv5m", "im2gps3k"]
 
@@ -63,7 +68,9 @@ DATASETS = ["osv5m", "im2gps3k"]
 _G: dict = {}
 
 
-def _init(base, country_cells, settings, table=None):
+def _init(base, country_cells, settings, table=None, clue=None):
+    if clue:
+        enable(clue)  # each worker process has its own source list
     _G.update(base=base, cc=country_cells, settings=settings, table=table)
 
 
@@ -197,7 +204,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=None, help="photos per test set, for a quick trial")
+    ap.add_argument("--clue", choices=["drive_side"], default=None, help="add a clue of ours and write elsewhere")
     args = ap.parse_args()
+    global OUT
+    if args.clue:
+        enable(args.clue)
+        OUT = RESULTS / f"with_{args.clue}"
+    OUT.mkdir(parents=True, exist_ok=True)
 
     from astrolabe.countries import CountryLookup
     from astrolabe.datasets import get
@@ -257,6 +270,9 @@ def main() -> None:
         sims = e @ text.T
         zs = sims[:, :len(ROAD_PROMPTS)].mean(axis=1) - sims[:, len(ROAD_PROMPTS):].mean(axis=1)
         text = load_text_clues(ds_name, list(truth.id), borders)
+        if args.clue:
+            side = load_side_clues(ds_name, list(truth.id), list(country_cells))
+            text = [{**(x or {}), args.clue: c} for x, c in zip(text, side)]
         data[ds_name] = {"truth": truth, "clues": clues, "cands": cand_lists, "ds": ds, "emb": emb, "zs": zs,
                          "text": text}
         del prior, emb
@@ -278,8 +294,8 @@ def main() -> None:
             return data[d]["clues"]
         return [(x or {}).get(name) for x in data[d]["text"]]
 
-    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings)) as ex:
-        for name in ["streetclip"] + TEXT_SOURCES:
+    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, args.clue)) as ex:
+        for name in ["streetclip"] + TEXT_SOURCES + TRAINED_SOURCES:
             per_d = {}
             for d in DATASETS:
                 t = data[d]["truth"]
@@ -301,7 +317,7 @@ def main() -> None:
 
     # 4. Stacks for every photo.
     stacks = {}
-    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings)) as ex:
+    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, args.clue)) as ex:
         for d in DATASETS:
             t = data[d]["truth"]
             jobs = list(zip(data[d]["cands"], zip(data[d]["clues"], data[d]["text"]), t.latitude, t.longitude))
@@ -390,7 +406,7 @@ def main() -> None:
     examples = []
     n_img = len(IMAGE_SOURCES)
     eye = [np.eye(K)[k] for k in range(n_img)]  # each image source alone (text clues alone are mostly flat)
-    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, table)) as ex:
+    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, table, args.clue)) as ex:
         for d in DATASETS:
             t = data[d]["truth"]
             test_idx = np.flatnonzero(~t["tune"].to_numpy())
@@ -425,10 +441,20 @@ def main() -> None:
             test_pool = Pool([Stack(cells=None, tiers=None, logp=gated(stacks[d][i][0], g_test[chosen][j]),
                                     counts=stacks[d][i][1], base=base) for j, i in enumerate(test_idx)],
                              [stacks[d][i][2] for i in test_idx])
-            # Local only: each photo's score, so a new clue can be compared photo by photo (docs/clue_rule.md).
-            pd.DataFrame({"id": tt.id, "country": tt.border_country, "log_score": test_pool.log_scores(
-                np.concatenate([recipes[chosen][0], recipes[chosen][1]]))}
-                         ).to_csv(CAND.parent / f"fused_scores_{d}.csv", index=False)
+            # Local only: each photo's score and confidence, for judging clues (docs/clue_rule.md)
+            # and for deciding when to say "not sure" (scripts/confidence.py).
+            tune_idx = np.flatnonzero(tune_x[d])
+            g_t = gates[chosen].prob(data[d]["zs"][tune_idx][:, None] if chosen == "zero-shot" else data[d]["emb"][tune_idx])
+            tune_jobs = [(data[d]["cands"][i], (data[d]["clues"][i], data[d]["text"][i]), t.latitude[i], t.longitude[i],
+                          [blend(recipes[chosen], g_t[j])], 0) for j, i in enumerate(tune_idx)]
+            tune_rows = [r[0] for r in ex.map(score_photo, tune_jobs, chunksize=10)]
+            test_rows = [r[n_img + 2 + variants.index(chosen)] for r in per]
+            pd.concat([pd.DataFrame({"id": t.id[idx].to_numpy(), "half": half, "country": t.border_country[idx].to_numpy(),
+                                     "road_like": g, "log_score": [np.log(r["p"]) for r in rows],
+                                     "guess": [r["country"] for r in rows], "conf": [r["conf"] for r in rows]})
+                       for half, idx, g, rows in (("tune", tune_idx, g_t, tune_rows),
+                                                  ("test", test_idx, g_test[chosen], test_rows))]
+                      ).to_csv(CAND.parent / f"fused_scores{'_' + args.clue if args.clue else ''}_{d}.csv", index=False)
             drop = {}
             for name, w in ablations.items():
                 ls = float(np.mean(test_pool.log_scores(w)))
@@ -459,14 +485,14 @@ def main() -> None:
     report["switch_choice"] = {"chosen": chosen, "tune_log_score": tune_obj, "one_system_tune_log_score": one_obj}
     report["recipes"] = {n: {"road": dict(zip(SOURCES, map(float, r[0]))), "everyday": dict(zip(SOURCES, map(float, r[1])))}
                          for n, r in recipes.items()}
-    (RESULTS / "fusion_metrics.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (OUT / "fusion_metrics.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     model = {"res": RES, "base": "land", "sea_share": 0.02, "sources": SOURCES, "settings": settings,
              "switch": chosen, "recipes": {"road": recipes[chosen][0].tolist(), "everyday": recipes[chosen][1].tolist()},
              "gate": gates[chosen].to_json(),
              "gate_input": "StreetCLIP image embedding" if chosen == "learned" else
              {"feature": "mean cosine to road prompts minus mean cosine to everyday prompts",
               "road_prompts": ROAD_PROMPTS, "everyday_prompts": EVERYDAY_PROMPTS}}
-    (RESULTS / "fusion_model.json").write_text(json.dumps(model), encoding="utf-8")
+    (OUT / "fusion_model.json").write_text(json.dumps(model), encoding="utf-8")
     write_report(report, examples)
 
 
@@ -551,7 +577,7 @@ def write_report(report: dict, examples: list) -> None:
             lines.append(f"\n{title} where any text clue fired ({100 * tf['share_of_photos']:.0f}% of the test half): "
                          f"x blind {tf['times_blind_with_text']:,.0f} with text clues, "
                          f"{tf['times_blind_without_text']:,.0f} without.")
-    (RESULTS / "fusion_comparison.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    (OUT / "fusion_comparison.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(lines))
 
     ex = ["# Explained answers: a few road photos (OSV-5M test half)", "",
@@ -569,7 +595,7 @@ def write_report(report: dict, examples: list) -> None:
             ex.append(f"| {LABELS[s['source']]} | {s['weight']:.2f} | {s['push']:+.1f} | "
                       f"{country_name(s['own_top_country'])} ({s['own_conf']:.0%}) |")
         ex.append("")
-    (RESULTS / "fusion_examples.md").write_text("\n".join(ex), encoding="utf-8", newline="\n")
+    (OUT / "fusion_examples.md").write_text("\n".join(ex), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

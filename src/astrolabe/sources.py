@@ -7,6 +7,8 @@ Sources, in the order fusion weights use (results/fusion_model.json):
   plonk, plonk_yfcc, osv5m_baseline, geoclip   maps from candidate points
   streetclip                                   StreetCLIP's zero-shot country guesses
   script, language, web_phone, place           text clues from OCR (None when they don't fire)
+  drive_side                                   our own model; off unless enable("drive_side") is called,
+                                               until it passes docs/clue_rule.md
 """
 
 from __future__ import annotations
@@ -27,10 +29,11 @@ IMAGE_SOURCES = MAP_SOURCES + ["streetclip"]
 # A text clue that doesn't fire on a photo is a flat map there (no effect).
 TEXT_SOURCES = ["script", "language", "web_phone", "place"]
 SOURCES = IMAGE_SOURCES + TEXT_SOURCES
+TRAINED_SOURCES: list[str] = []  # clues from models we trained, in use
 LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",
           "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",
           "language": "Text: language", "web_phone": "Text: web endings and phone codes",
-          "place": "Text: place names", "all text clues": "all text clues"}
+          "place": "Text: place names", "drive_side": "Driving side (our model)", "all text clues": "all text clues"}
 
 PLACE_BANDWIDTH_KM = 50
 LANG_MIN_CONF = 0.6
@@ -42,6 +45,40 @@ CLUE_MASS = 0.999  # StreetCLIP's clue keeps its most likely countries up to thi
 CLUE_MAX = 40
 
 
+def enable(clue: str) -> None:
+    """Add one of our trained clues to the sources, in this process. The lists change in place."""
+    if clue != "drive_side":
+        raise ValueError(f"unknown clue {clue!r}")
+    if clue not in SOURCES:
+        TRAINED_SOURCES.append(clue)
+        SOURCES.append(clue)
+
+
+def side_clue(logit: float, temperature: float, codes) -> dict:
+    """The driving-side model's answer for one photo, as a likelihood for every country.
+
+    The model is trained with both sides equally likely, so p and 1 - p are
+    in proportion to how well each side explains the photo. Antarctica has no
+    traffic and gets the middle value.
+    """
+    from .calibrate import sigmoid
+    from .driving import drives_left
+
+    p = float(np.clip(sigmoid(logit / temperature), 1e-4, 1 - 1e-4))
+    return {"p_left": p, "lik": {c: 0.5 if c == "AQ" else p if drives_left(c) else 1 - p for c in codes}}
+
+
+def load_side_clues(ds_name: str, ids: list[str], codes) -> list[dict | None]:
+    """Driving-side clues in the order of ids, from scripts/predict_drive_side.py. A missing photo is an error."""
+    import pandas as pd
+
+    from .datasets import BLURRED
+
+    t = json.loads((ROOT / "results" / "drive_side_folds.json").read_text(encoding="utf-8"))["temperature"]
+    s = pd.read_csv(BLURRED / "drive_side" / f"{ds_name}.csv", dtype={"id": str}).set_index("id")["logit"]
+    return [side_clue(float(s.loc[i]), t, codes) for i in ids]
+
+
 def streetclip_clue(probs: np.ndarray, codes) -> dict[str, float]:
     """StreetCLIP's country probabilities for one photo, keeping the top countries up to CLUE_MASS."""
     order = np.argsort(-probs)
@@ -50,7 +87,7 @@ def streetclip_clue(probs: np.ndarray, codes) -> dict[str, float]:
 
 
 def text_map(name: str, payload, background: float, base: Base, country_cells) -> HexMap | None:
-    """A text clue's map, or None when it didn't fire."""
+    """A text or trained clue's map, or None when it didn't fire."""
     if payload is None:
         return None
     if name == "place":
@@ -74,7 +111,7 @@ def source_maps(cands: dict, clue: dict, text: dict | None, settings: dict, base
         maps.append(from_points(lats, lons, w, res=base.res, bandwidth_km=s["bandwidth_km"],
                                 background=s["background"], base=base))
     maps.append(country_map(clue, country_cells, background=settings["streetclip"]["background"], base=base))
-    for name in TEXT_SOURCES:
+    for name in TEXT_SOURCES + TRAINED_SOURCES:
         maps.append(text_map(name, (text or {}).get(name), settings.get(name, {}).get("background", 0.1), base,
                              country_cells))
     return maps
