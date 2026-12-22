@@ -384,13 +384,23 @@ Decisions waiting for Alex:
 4. The rule for keeping a clue is in `docs/clue_rule.md` (code: `src/astrolabe/keep.py`), written before any trained clue was fused. `fuse.py` now also saves each test photo's score to `data/blurred/` so clues can be compared photo by photo.
 5. Then calibrate, including "not sure" when no road is visible.
 
-### Ready for the driving-side clue, and two findings (2026-12-22)
+### Ready for the driving-side clue (2026-12-22)
 
-- **Clue code, off by default:** `sources.side_clue` turns the model's answer into a map clue; `fuse.py --clue drive_side` adds it and writes to `results/with_drive_side/`; `why.py` mentions the side when the model is at least 80% sure. Order once the five models exist: `predict_drive_side.py` per test set, `fuse.py`, `fuse.py --clue drive_side`, `judge_clue.py`. Tested with made-up answers only; `fuse.py` has not been run since the change.
-- **Confidence code:** `src/astrolabe/calibrate.py` and `scripts/confidence.py` pick the "confident" and "fairly sure" bars on the tune halves and check them on the test halves. The 90% and 70% targets are placeholders for Alex to set. Needs the rerun first.
-- **Missed faces, by eye:** 180 random photos looked at after blurring. In 4 of 144 everyday photos at least one recognisable face was left (about 7 faces; roughly 270 boxes were blurred in the same photos), nearly all in profile, tilted or lying down. None seen in 36 road photos. Tiny faces in crowds can't be judged this way. Searching each photo turned 90 degrees both ways, at a score of 0.7, finds about half of the missed ones and adds a needless blur to roughly one photo in 15. Not adopted yet; best decided **before** the rerun.
-- **Leak: coordinates printed on road photos.** Some dashcams print the position on the picture. The earlier OCR finds something like that on 21 of the 2,000 road photos, about 17 of them actual coordinates (checked one against its label: exact). The text clues don't read coordinates, but models trained on OSV-5M might. The sealed road set and the training photos come from the same source. Not fixed yet.
-- Some road photos are stored on their side or upside down, which the driving-side model was not trained for.
+- **Clue code, off by default:** `sources.side_clue` turns the model's answer into a map clue; `fuse.py --clue drive_side` adds it and writes to `results/with_drive_side/`; `why.py` mentions the side when the model is at least 80% sure. Order once the five models exist: `predict_drive_side.py` per test set, `fuse.py`, `fuse.py --clue drive_side`, `judge_clue.py`.
+
+### Foundations fixed before the blurred rerun (2026-12-22)
+
+A full outside review of the repo came first. What changed, and what was measured (on the old, unblurred maps, in a scratch folder):
+
+- **Photographer split.** `src/astrolabe/halves.py` puts each photographer in one half only. The clue rule's range now redraws photographers as well as countries (`docs/clue_rule.md` says why it changed). By itself this moves the scores little: right country 61.9% to 62.5% on road photos and 69.9% to 69.7% on everyday ones; x blind 1,101 to 1,259 and 1,683 to 1,512. **After the rerun, compare with these new-split numbers, not the published ones,** or the split gets mistaken for an effect of blurring.
+- **Road scores lean on photographers the models trained on.** `scripts/photographers.py`, `results/photographers.md`. This is about the models' own training, so our split can't fix it. 480 unused photos by 215 unseen photographers are on disk if Alex wants a road test without that problem.
+- **Sideways faces.** The face finder also searches the photo on its left and right side (score 0.7 or more). On the same 180 photos as before it finds 4 of about 7 missed faces and adds a needless blur to 13 photos, mostly tiny. All test sets were searched again; the training photos were not, as no missed face was seen in the 36 road photos checked.
+- **Coordinates printed on road photos: small, left alone.** 18 of 2,000 photos carry readable ones. Covering them made no clear difference to PLONK, GeoCLIP or StreetCLIP. The OSV-5M baseline lost over 100 km on 4 of the 18, and not when a plain patch was covered. At most that is 4 photos in 2,000.
+- **Photos on their side or upside down.** The driving-side model falls from 74% right to 52 to 57% (200 photos, turned on purpose), but its certainty also drops from 83% to about 60%, so it does little harm. How common such photos are is not measured; 2 of the 36 road photos looked at were turned.
+- **Confidence.** `scripts/confidence.py` fits one curve on the tune halves and `why.py` uses it once `results/confidence.json` exists. Test halves: "confident" (90% or more) was right 94% of the time on road photos (17% of them) and 99% on everyday ones (37%); "fairly sure" (70% or more) 83% and 87%; the rest say "not sure" and are right 47% and 41%. The 90% and 70% targets are still Alex's to confirm.
+- **Clue code tried at full size.** `fuse.py`, `fuse.py --clue drive_side` and `judge_clue.py` ran on all photos with random made-up clue answers. The rule refused that clue (gain -0.002), and the main process peaked at 5.4 GB, with or without it. `fuse.py --clue` writes to `results/with_drive_side/`; `why.py` mentions the side when the model is at least 80% sure.
+- **Versions pinned** in `src/astrolabe/pins.py`; every loader was run once with its pin. **GitHub Actions** runs ruff and the tests on every push.
+- **Still missing:** nothing can score a sealed set yet. That needs a scorer that loads the finished settings and can't refit anything.
 
 ### 4d groundwork: what we may use to find objects (checked 2026-12-22)
 
@@ -410,7 +420,9 @@ Decisions waiting for Alex:
 ## Open questions for Alex
 
 - Phase 4: Alex said go 2026-12-21 and pointed to the faster, larger drives; big files go in `M:\astrolabe`. Alex also approved committing and pushing each finished Phase 4 step to `phase4-wip`.
-- **Rerun Phases 1 to 3 with faces blurred?** Suggested alongside 4e. Until then the published results were made without blurring.
+- **The blurred rerun of Phases 1 to 3** is agreed and starts when Alex says the graphics card is free. Until then the published results were made without blurring.
+- **A road test with unseen photographers only?** 480 photos are available.
+- **How often should "confident" and "fairly sure" be right?** 90% and 70% for now.
 - Phase 3 merged into `main` 2026-12-11 (Alex approved).
 - Decided 2026-12-11: a stronger text reader (a vision-language model) is **shelved until Phase 4**, which builds the same guard against a model "recognising" the place instead of reading. The text-clue plumbing is ready for it.
 - Decided 2026-12-10: Phase 2 merged; thumbnails committed; **GitHub Pages waits** (do not publish until Alex says so, at the earliest after Phase 3). The overnight calls above stand unless Alex revisits them. Phase 3 decisions are listed in the Phase 3 section.
