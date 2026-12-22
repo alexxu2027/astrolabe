@@ -3,7 +3,7 @@
 A photo with no face gets one row with an empty box, so "searched, none found"
 and "never searched" stay different.
 
-Usage: uv run python scripts/find_faces.py [--dataset {osv5m,im2gps3k}] [--workers 8] [--limit N]
+Usage: uv run python scripts/find_faces.py [--dataset NAME] [--workers 8] [--limit N]
 """
 
 import argparse
@@ -13,7 +13,7 @@ import pandas as pd
 from PIL import Image
 from tqdm import tqdm
 
-from astrolabe.datasets import DATASETS, ROOT, get
+from astrolabe.datasets import DATASETS, ROOT, SEALED, get
 from astrolabe.faces import find_faces
 
 
@@ -26,11 +26,11 @@ def one(job):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", default="im2gps3k", choices=list(DATASETS))
+    ap.add_argument("--dataset", default="im2gps3k", choices=[*DATASETS, *SEALED])
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=None, help="only the first N photos, results not saved")
     args = ap.parse_args()
-    ds = get(args.dataset)
+    ds = get(args.dataset, scoring=False)
     sample = pd.read_csv(ds.sample, dtype={"id": str})
     if args.limit:
         sample = sample.head(args.limit)

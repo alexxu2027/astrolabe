@@ -18,6 +18,7 @@ older unblurred files in data/, so the two can't be mixed.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +49,16 @@ DATASETS = {
                         "_im2gps3k", "Im2GPS3k everyday Flickr photos (2,997)"),
 }
 
+# Test sets nobody scores until a phase is finished (see sealed.py). Kept apart
+# from DATASETS so a script that loops over the sets can't touch them.
+SEALED = {
+    "sealed_road": Dataset("sealed_road", ROOT / "eval" / "sealed_road.csv", ROOT / "data" / "osv5m", "_sealed_road",
+                           "Sealed road photos (OSV-5M, unused before)"),
+    "sealed_everyday": Dataset("sealed_everyday", ROOT / "data" / "sealed_everyday" / "sample.csv",
+                               ROOT / "data" / "sealed_everyday" / "images", "_sealed_everyday",
+                               "Sealed everyday phone photos (Wikimedia Commons)"),
+}
+
 
 class Photos:
     """Opens a set's photos with their faces blurred.
@@ -73,7 +84,14 @@ class Photos:
             return blur_boxes(im, self.boxes[id])
 
 
-def get(name: str) -> Dataset:
+def get(name: str, scoring: bool = True) -> Dataset:
+    """A set by name. Sealed sets need ASTROLABE_OPEN_SEALED=1, except for work that
+    involves no model of ours (finding faces), which passes scoring=False."""
+    if name in SEALED:
+        if scoring and os.environ.get("ASTROLABE_OPEN_SEALED") != "1":
+            raise PermissionError(f"{name} is sealed. Open it once, at the end of a phase, with ASTROLABE_OPEN_SEALED=1, "
+                                  "and note it in eval/sealed.json.")
+        return SEALED[name]
     if name not in DATASETS:
         raise ValueError(f"unknown dataset {name!r}; choose from {list(DATASETS)}")
     return DATASETS[name]

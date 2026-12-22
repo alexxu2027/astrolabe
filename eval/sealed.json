@@ -1,0 +1,10 @@
+{
+  "sealed_road": {
+    "photos": 3889,
+    "countries": 163,
+    "max_per_country": 30,
+    "seed": 2026,
+    "sha256": "bc7851fe30ee0b3d88d18a0b1e70ed5a453eb14fcbba6b7abdf4ba93192443e9",
+    "opened": []
+  }
+}

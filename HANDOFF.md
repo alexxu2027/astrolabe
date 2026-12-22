@@ -370,9 +370,15 @@ Decisions waiting for Alex:
 - Overfitting starts after the second pass: training accuracy keeps rising, unseen countries don't.
 - Not in the fusion yet. `torch.compile` was left off and not tried.
 
-### Proposed next, to keep the scores honest (waiting for Alex)
+### Sealed test sets (started 2026-12-21, Alex said go)
 
-1. Seal two new test sets, scored once per phase: about 3,900 unused OSV-5M test photos (already on disk, at most 30 per country), and recent openly licensed everyday photos plus Alex's own. The current test halves have been looked at many times.
+- `eval/README.md` explains them; `src/astrolabe/sealed.py` has the rules; `datasets.get` refuses a sealed set unless `ASTROLABE_OPEN_SEALED=1`. Score each once per phase and note it under "opened" in `eval/sealed.json`.
+- **Road: drawn.** `scripts/seal_road.py`: 3,889 photos, 163 countries. Nothing shared with the earlier sample or our training photos.
+- **Everyday: being built.** `scripts/seal_everyday.py search`, then `pick`, then `download`. Wikimedia Commons allows 10 requests a minute without contact details, so the search is slow; it can be stopped and restarted.
+
+### Next, to keep the scores honest
+
+1. Finish the everyday sealed set; add photos of Alex's own as a separate small set if offered (kept on this PC).
 2. Rerun Phases 1 to 3 with faces blurred, as the new baseline.
 3. Before fusing driving side: five versions, each skipping a fifth of the countries (about 6 hours), so every photo is judged by a model that never saw its country.
 4. Set the rule for keeping a clue before seeing its results; then calibrate, including "not sure" when no road is visible.

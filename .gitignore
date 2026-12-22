@@ -5,3 +5,4 @@ __pycache__/
 data/
 *.zip
 results/*_im2gps3k*_predictions.csv
+results/*_sealed_everyday*_predictions.csv

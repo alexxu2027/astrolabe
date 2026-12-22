@@ -15,3 +15,12 @@ Balancing by country makes the test harder than the raw OSV-5M test set, which l
 ## License and attribution
 
 The rows are derived from [OSV-5M](https://huggingface.co/datasets/osv5m/osv5m) (Astruc et al., "OpenStreetView-5M: The Many Roads to Global Visual Geolocation", CVPR 2024), which is released under **CC-BY-SA 4.0**. This file is shared under the same license. The underlying photos come from Mapillary contributors; the `creator_username` column credits each one. The evaluation images are not in this repo; `scripts/fetch_osv5m.py` downloads them. The only photos in the repo are the 24 page thumbnails in `site/img/` (see its README).
+
+# Sealed test sets
+
+The sample above and Im2GPS3k have been scored many times while the tool was being built, so choices may have drifted towards them. Two more sets were drawn on 2026-12-21 and are **scored once, at the end of a phase**, and the result is published either way. Code can't score them by accident: `astrolabe.datasets.get` refuses a sealed set unless `ASTROLABE_OPEN_SEALED=1` is set. `sealed.json` holds each list's SHA-256, so any later change shows, and records each opening.
+
+- **Road photos**, `sealed_road.csv`: `scripts/seal_road.py`. OSV-5M test photos from the same shard, one per drive, from no drive used in the sample above and at least 1 km from every photo in it, at most 30 per country. Same license and attribution as above.
+- **Everyday photos**, list and photos kept locally: `scripts/seal_everyday.py`. Phone photos from Wikimedia Commons under open licenses, taken since June 2024, with the phone's own position. At most 15 per country, 2 per photographer in a country and 6 per photographer overall.
+
+What they can't show: the road set comes from the same source as the training photos, so it measures road photos of the Mapillary kind. People choose what to upload to Commons, so the everyday set leans towards sights and buildings and away from family photos. Searches start from towns of 15,000 people or more, so remote places are thin.
