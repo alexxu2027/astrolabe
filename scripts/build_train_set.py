@@ -24,6 +24,7 @@ import time
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
+import duckdb
 import pandas as pd
 from PIL import Image
 
@@ -34,6 +35,8 @@ RAW = BIG / "osv5m_train"
 SHORT = 320
 COLUMNS = ["id", "latitude", "longitude", "country", "region", "sequence", "captured_at", "land_cover",
            "climate", "soil", "dist_sea", "drive_side", "creator_username"]
+
+TYPES = {"latitude": "DOUBLE", "longitude": "DOUBLE", "dist_sea": "DOUBLE"}
 
 _zip = None
 
@@ -70,11 +73,28 @@ def download(shard: str) -> str:
                            revision=DATA["osv5m/osv5m"])
 
 
-def build(shard: str, zip_path: str, labels: pd.DataFrame, args) -> None:
+def read_labels(ids: list[str]) -> pd.DataFrame:
+    """Labels of these photos only. All 4.9 million rows at once take several GB of memory."""
+    con = duckdb.connect(config={"threads": 4, "memory_limit": "2GB"})
+    slim = RAW / "labels.parquet"
+    if not slim.exists():  # made once from train.csv, with the types the manifests have
+        text = {"id", "country", "region", "sequence", "creator_username"}
+        cols = ", ".join(f"coalesce({c}, '') AS {c}" if c in text else f"CAST(nullif({c}, '') AS {TYPES.get(c, 'BIGINT')}) AS {c}"
+                         for c in COLUMNS)
+        tmp = slim.with_suffix(".tmp").as_posix()
+        con.execute(f"COPY (SELECT {cols} FROM read_csv('{(RAW / 'train.csv').as_posix()}', all_varchar = true)) "
+                    f"TO '{tmp}' (FORMAT parquet)")
+        os.replace(tmp, slim)
+    want = pd.DataFrame({"id": ids})
+    con.register("want", want)
+    return con.execute(f"SELECT {', '.join(COLUMNS)} FROM read_parquet('{slim.as_posix()}') SEMI JOIN want USING (id)").df()
+
+
+def build(shard: str, zip_path: str, args) -> None:
     t = time.time()
     with zipfile.ZipFile(zip_path) as z:
         members = {n.rsplit("/", 1)[-1][:-4]: n for n in z.namelist() if n.endswith(".jpg")}
-    have = labels[labels["id"].isin(list(members))]
+    have = read_labels(list(members))
     keep = pick(have, args.cap, args.shards, seed=args.seed)
     if args.limit:
         keep = keep.sample(args.limit, random_state=0).sort_values("id")
@@ -108,12 +128,10 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=None, help="trial run: first shard only, N photos, zip kept, no manifest reuse")
     args = ap.parse_args()
 
-    labels = pd.read_csv(RAW / "train.csv", usecols=COLUMNS, dtype={"id": str, "sequence": str},
-                         keep_default_na=False, na_values={"dist_sea": [""]})
     shards = [f"{i:02d}" for i in range(args.shards)]
     todo = [s for s in shards if not (BIG / "manifest" / f"{s}.parquet").exists()]
     if args.limit:
-        build(shards[0], download(shards[0]), labels, args)
+        build(shards[0], download(shards[0]), args)
         (BIG / "manifest" / f"{shards[0]}.parquet").unlink()
         return
     with ThreadPoolExecutor(1) as pool:
@@ -121,7 +139,7 @@ def main() -> None:
         for i, s in enumerate(todo):
             path = nxt.result()
             nxt = pool.submit(download, todo[i + 1]) if i + 1 < len(todo) else None
-            build(s, path, labels, args)
+            build(s, path, args)
             os.remove(path)
 
 
