@@ -33,7 +33,7 @@ def answers(run: str, df, dev: str) -> np.ndarray:
     model.load_state_dict(ck["model"])
     model = model.to(dev, memory_format=torch.channels_last).eval()
     out = []
-    for x, _ in DataLoader(DriveSide(df, BIG / "train320", cfg.height, cfg.width, False), batch_size=96, num_workers=6):
+    for x, _ in DataLoader(DriveSide(df, BIG / "train320", cfg.height, cfg.width, False), batch_size=96, num_workers=3):
         with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
             out.append(left_logit(model, to_input(x, dev)).float().cpu())
     return torch.cat(out).numpy()

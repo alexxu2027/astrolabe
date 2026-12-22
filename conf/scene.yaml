@@ -14,7 +14,7 @@ weight_decay: 0.05
 warmup: 0.05                 # share of steps
 smoothing: 0.05
 samples_per_epoch: 150000
-workers: 6
+workers: 3                   # enough to keep the 3050 busy, and leaves memory for other programs
 val_share: 0.05
 val_max: 6000                # photos per validation set
 min_photos: 300              # a kind of climate, land or soil with fewer training photos is left out
