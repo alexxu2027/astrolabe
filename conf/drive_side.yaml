@@ -1,0 +1,28 @@
+# Settings for scripts/train_drive_side.py. Override any on the command line, e.g. epochs=1 batch=32
+defaults:
+  - _self_
+  - override hydra/job_logging: stdout  # no log file in the repo
+name: drive_side
+model: convnext_tiny.in12k   # timm, Apache-2.0
+height: 224
+width: 352                   # wide, so both edges of the road stay in view
+batch: 48                    # 64 used 6.9 GB of the 3050's 8 GB
+epochs: 4
+lr: 3.0e-4                   # new output layer
+backbone_lr: 5.0e-5          # pretrained layers
+weight_decay: 0.05
+warmup: 0.05                 # share of steps
+smoothing: 0.05
+samples_per_epoch: 150000
+workers: 6
+val_share: 0.05
+val_max: 6000                # photos per validation set
+seed: 0
+compile: false
+max_steps: null              # stop early (smoke test)
+# Whole countries the model never trains on: five per side, from different regions.
+held_out: [GB, NZ, TH, ZA, LK, PT, MX, PH, KR, "NO"]
+hydra:
+  run:
+    dir: .
+  output_subdir: null

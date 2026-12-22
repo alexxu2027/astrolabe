@@ -1,0 +1,131 @@
+"""The driving-side model's data: splits, balancing and the mirror trick.
+
+The danger is a model that learns "this looks like Japan, so left" and never
+looks at the traffic. Three things work against that:
+
+- Mirror trick. Half the training photos are flipped left to right and their
+  label is swapped, so a country's look says nothing about the answer.
+- Side balance. Left and right countries are drawn equally often. Without that,
+  spotting a flip (from mirrored text, say) would by itself hint at the answer,
+  because most countries drive on the right.
+- Held-out countries. Some countries are never trained on, and only they show
+  whether the model reads the road.
+
+A model could still combine "I know this country" with "this text is
+backwards". Held-out countries are the test for that too.
+"""
+
+from __future__ import annotations
+
+import zlib
+from pathlib import Path
+
+import h3
+import numpy as np
+import pandas as pd
+import torch
+from torch.utils.data import Dataset
+
+MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+
+def load_manifest(folder: Path) -> pd.DataFrame:
+    import duckdb
+
+    pattern = (Path(folder) / "*.parquet").as_posix()
+    return duckdb.sql(f"""
+        SELECT id, path, country, latitude, longitude, drives_left
+        FROM read_parquet('{pattern}') ORDER BY id
+    """).df()
+
+
+def split(df: pd.DataFrame, held_out: list[str], val_share: float) -> pd.Series:
+    """'train', 'val' or 'held_out' per photo.
+
+    Validation takes whole map cells (H3 resolution 4, about 1,800 km2), so
+    photos of the same road can't sit on both sides of the split.
+    """
+    cells = [h3.latlng_to_cell(a, b, 4) for a, b in zip(df["latitude"], df["longitude"])]
+    val = np.array([zlib.crc32(c.encode()) % 10_000 < val_share * 10_000 for c in cells])
+    out = np.where(val, "val", "train")
+    return pd.Series(np.where(df["country"].isin(held_out), "held_out", out), index=df.index)
+
+
+def weights(df: pd.DataFrame) -> np.ndarray:
+    """Drawing weights: each side equally often, countries within a side by the square root of their size."""
+    n = df.groupby("country")["id"].transform("size")
+    w = 1.0 / np.sqrt(n)
+    return (w / w.groupby(df["drives_left"]).transform("sum") / 2).to_numpy()
+
+
+class DriveSide(Dataset):
+    """Photos as uint8 (3, h, w) with label 1 for driving on the left."""
+
+    def __init__(self, df: pd.DataFrame, root: Path, height: int, width: int, train: bool):
+        self.paths = df["path"].tolist()
+        self.left = df["drives_left"].to_numpy(np.float32)
+        self.root, self.h, self.w, self.train = str(root), height, width, train
+
+    def __len__(self) -> int:
+        return len(self.paths)
+
+    def __getitem__(self, i: int):
+        import cv2
+
+        cv2.setNumThreads(0)
+        im = cv2.imread(f"{self.root}/{self.paths[i]}")
+        if im is None:
+            raise FileNotFoundError(self.paths[i])
+        im, y = im[:, :, ::-1], self.left[i]
+        if self.train:
+            # torch's generator is reseeded for every worker and epoch; numpy's is not.
+            r = torch.rand(8).numpy()
+            h, w = im.shape[:2]
+            ch, cw = int(h * (1 - 0.2 * r[0])), int(w * (1 - 0.15 * r[1]))
+            top, left = int((h - ch) * r[2]), int((w - cw) * r[3])
+            im = im[top:top + ch, left:left + cw]
+        im = cv2.resize(im, (self.w, self.h), interpolation=cv2.INTER_AREA)
+        if self.train:
+            im = np.clip(im.astype(np.float32) * (0.7 + 0.6 * r[4]) + 40 * (r[5] - 0.5), 0, 255).astype(np.uint8)
+            if r[6] < 0.3:  # dashcams print text along the bottom; don't let the model lean on it
+                im[int(0.9 * self.h):] = 0
+            if r[7] < 0.5:
+                im, y = im[:, ::-1], 1 - y
+        return torch.from_numpy(np.ascontiguousarray(im.transpose(2, 0, 1))), np.float32(y)
+
+
+def to_input(x: torch.Tensor, device) -> torch.Tensor:
+    mean = torch.as_tensor(MEAN, device=device).view(1, 3, 1, 1)
+    std = torch.as_tensor(STD, device=device).view(1, 3, 1, 1)
+    x = x.to(device, non_blocking=True).float().div_(255)
+    return ((x - mean) / std).contiguous(memory_format=torch.channels_last)
+
+
+def left_logit(model, x: torch.Tensor) -> torch.Tensor:
+    """Evidence for driving on the left. A photo and its mirror image always get opposite answers."""
+    return (model(x) - model(x.flip(3))).squeeze(1) / 2
+
+
+def grad_cam(model, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Evidence per photo, and a heatmap (n, rows, columns) of what pushed the answer it gave.
+
+    Grad-CAM on a timm ConvNeXt's last feature layer, for the side the model
+    chose. The evidence compares the photo with its mirror image, so both
+    passes count: the mirrored pass's heatmap is flipped back and added.
+    """
+    def one(inp, sign):
+        feat = model.forward_features(inp)
+        feat.retain_grad()
+        out = model.forward_head(feat).squeeze(1)
+        (out * sign).sum().backward()
+        cam = (feat.grad.mean((2, 3), keepdim=True) * feat).sum(1).relu()
+        model.zero_grad(set_to_none=True)
+        return cam.detach()
+
+    with torch.no_grad():
+        base = left_logit(model, x).float()
+    sign = torch.where(base > 0, 1.0, -1.0)
+    with torch.enable_grad():
+        cam = one(x, sign) + one(x.flip(3), -sign).flip(2)
+    return base, cam

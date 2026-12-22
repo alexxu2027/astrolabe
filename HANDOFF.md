@@ -4,7 +4,7 @@ Start here when picking the project back up.
 
 ## Where things stand (2026-12-11)
 
-**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is in progress** (Alex said go 2026-12-21; see "Phase 4 progress" below). 4a and 4b are done; 4c is training. Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
+**Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is in progress** (Alex said go 2026-12-21; see "Phase 4 progress" below). 4a, 4b and 4c are done. Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
 **Phase 2 is done and merged into `main`** (built overnight 2026-12-10 while Alex was away; Alex reviewed and approved the merge the same day). Each image model now produces a probability map on H3 hexagons, the maps are scored fairly, and a static heatmap page shows them.
 
@@ -362,6 +362,20 @@ Decisions waiting for Alex:
 - One photo per drive holds only inside each zip: the 216,585 photos come from 152,831 drives. Validation splits by map cell, so a drive that crosses a cell edge can touch both sides; the held-out countries don't have this problem.
 - The manifests are not committed; the script rebuilds the same pick from its seed.
 - Rebuild: `uv sync --extra priors --extra clues --extra train`, get `train.csv` from the OSV-5M dataset into `M:\astrolabe\osv5m_train`, then `uv run python scripts/build_train_set.py`.
+
+### 4c: driving-side model (done 2026-12-21)
+
+- `src/astrolabe/driveside.py`, `scripts/train_drive_side.py` (`conf/drive_side.yaml`), `scripts/explain_drive_side.py`. Results in `results/drive_side.json`, summary in `docs/model_card_drive_side.md`. Weights, curves and the heatmap sheet are in `M:\astrolabe\runs\drive_side` (not committed).
+- **80.1% right (95% range 77.8 to 82.3) on ten countries it never trained on**, 81.0% in familiar ones; guessing scores 50%. The surest half is right 95.9% of the time. The heatmaps sit on the road and traffic.
+- Overfitting starts after the second pass: training accuracy keeps rising, unseen countries don't.
+- Not in the fusion yet. `torch.compile` was left off and not tried.
+
+### Proposed next, to keep the scores honest (waiting for Alex)
+
+1. Seal two new test sets, scored once per phase: about 3,900 unused OSV-5M test photos (already on disk, at most 30 per country), and recent openly licensed everyday photos plus Alex's own. The current test halves have been looked at many times.
+2. Rerun Phases 1 to 3 with faces blurred, as the new baseline.
+3. Before fusing driving side: five versions, each skipping a fifth of the countries (about 6 hours), so every photo is judged by a model that never saw its country.
+4. Set the rule for keeping a clue before seeing its results; then calibrate, including "not sure" when no road is visible.
 
 ## Phase 5 plan (outline): live demo
 
