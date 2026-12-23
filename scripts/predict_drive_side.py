@@ -16,7 +16,7 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from astrolabe.datasets import BLURRED, DATASETS, Photos, get
+from astrolabe.datasets import BLURRED, DATASETS, SEALED, Photos, get
 from astrolabe.driveside import country_folds, fold_logits, load_fold_models, load_manifest, prepare
 from astrolabe.trainset import BIG
 
@@ -43,7 +43,7 @@ def pick_unseen(logits: np.ndarray, countries, folds: list[list[str]]) -> np.nda
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", required=True, choices=list(DATASETS))
+    ap.add_argument("--dataset", required=True, choices=[*DATASETS, *SEALED])
     args = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     models, cfg = load_fold_models(BIG / "runs", dev, K)

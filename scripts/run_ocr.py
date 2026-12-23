@@ -28,6 +28,8 @@ import pandas as pd
 from PIL import Image
 from tqdm import tqdm
 
+from astrolabe.datasets import DATASETS, SEALED
+
 ROOT = Path(__file__).resolve().parents[1]
 MAX_SIDE = 1600  # downscale big photos: text finding cost grows with pixels
 MIN_SIDE = 800  # enlarge photos shorter than this (OSV-5M photos are 512 px tall)
@@ -51,7 +53,7 @@ READERS = {
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", default="osv5m", choices=["osv5m", "im2gps3k"])
+    ap.add_argument("--dataset", default="osv5m", choices=[*DATASETS, *SEALED])
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--upscale", type=float, default=1.0,
                     help="enlarge photos shorter than MIN_SIDE by this factor (tried 2x on 150 road photos: 5x slower, no gain)")

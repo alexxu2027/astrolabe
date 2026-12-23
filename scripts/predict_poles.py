@@ -19,7 +19,7 @@ import torch
 from object_trial import ASK, LOWEST
 from omegaconf import OmegaConf
 
-from astrolabe.datasets import BLURRED, DATASETS, ROOT, Photos, get
+from astrolabe.datasets import BLURRED, DATASETS, ROOT, SEALED, Photos, get
 from astrolabe.driveside import to_input
 from astrolabe.halves import photographers
 from astrolabe.poles import FOLDS, answers_for, cut, cut_boxes, fold_of, log_ratio
@@ -54,7 +54,7 @@ def find(ds, rows: pd.DataFrame, file) -> pd.DataFrame:
 @torch.no_grad()
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", required=True, choices=list(DATASETS))
+    ap.add_argument("--dataset", required=True, choices=[*DATASETS, *SEALED])
     args = ap.parse_args()
     f = ROOT / "results" / "poles_check.json"
     if not f.exists() or not json.loads(f.read_text(encoding="utf-8"))["passes"]:

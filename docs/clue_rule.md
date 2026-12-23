@@ -14,7 +14,7 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 
 - Every version of a clue that is scored counts as a try and is listed below, including the ones that fail. Each further try widens the range, so trying many versions makes the test harder, not easier.
 - A trained clue is judged with answers from models that never trained on the photo's country (a clue that names countries: see the change of 2026-12-23). The normal model's result is reported next to it, but doesn't decide.
-- At the end of the phase, the sealed sets are opened once with everything that was kept. If a clue's gain there is zero or less, it is taken out, and that is reported.
+- At the end of the phase, the sealed sets are opened once with everything that was kept. If a clue's gain there is zero or less, it is taken out, and that is reported. (Made exact on 2026-12-23, before any opening: the average gain on the larger sealed road set decides, as every clue so far is meant for road photos. The other two sets are reported next to it. `scripts/open_sealed.py` does this.)
 - Changing this file after a clue has been scored has to be stated here, with the reason.
 
 ## Changes

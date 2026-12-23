@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from astrolabe.datasets import CACHE, CANDIDATES
+from astrolabe.datasets import CACHE, CANDIDATES, DATASETS, SEALED
 
 ROOT = Path(__file__).resolve().parents[1]
 OSV = ROOT / "data" / "osv5m"
@@ -53,7 +53,7 @@ def load(name: str):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--priors", nargs="+", default=["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"])
-    ap.add_argument("--dataset", default="osv5m", choices=["osv5m", "im2gps3k"])
+    ap.add_argument("--dataset", default="osv5m", choices=[*DATASETS, *SEALED])
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
 
