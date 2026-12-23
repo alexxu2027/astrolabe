@@ -13,7 +13,7 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 **Rules around it:**
 
 - Every version of a clue that is scored counts as a try and is listed below, including the ones that fail. Each further try widens the range, so trying many versions makes the test harder, not easier.
-- A trained clue is judged with answers from models that never trained on the photo's country. The normal model's result is reported next to it, but doesn't decide.
+- A trained clue is judged with answers from models that never trained on the photo's country (a clue that names countries: see the change of 2026-12-23). The normal model's result is reported next to it, but doesn't decide.
 - At the end of the phase, the sealed sets are opened once with everything that was kept. If a clue's gain there is zero or less, it is taken out, and that is reported.
 - Changing this file after a clue has been scored has to be stated here, with the reason.
 
@@ -21,6 +21,7 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 
 - **2026-12-22, before any clue was scored on a test half.** The tune and test halves used to be split photo by photo, and 68% of the road test photos (96% of the everyday ones) shared a photographer with the tune half. Now each photographer is in one half only (`src/astrolabe/halves.py`), and the range also redraws photographers. The everyday set has only 198 photographers, so a range that ignored them would look surer than it is.
 - **Seen before the change:** a reviewer ran the first driving-side model on the *old tune half* of the road photos and measured a gain of about +0.05 (range +0.03 to +0.08), on unblurred photos. It chose nothing and touched no test photo of the old split, but some of those photos are test photos now, so the first judged result isn't perfectly blind. The model judged later will be a different one (five folds, blurred photos).
+- **2026-12-23, for clues that name countries, such as poles. Made before any such model was trained or scored; Alex approved it.** A model can't name a country it has never seen, so the "never trained on the photo's country" test would fail every such clue whatever it is worth. These are judged with models that never trained on the photo's *photographer* instead. In exchange they must first beat a control: the same network, trained the same way on cut-outs from beside the object. That bar is in `docs/plan_poles.md`. The three conditions above are unchanged, and driving side stays under the old test.
 
 ## Tries
 

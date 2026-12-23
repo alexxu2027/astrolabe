@@ -417,9 +417,10 @@ A full outside review of the repo came first. What changed, and what was measure
 ### Road-line trial and pole photos (2026-12-23, Alex said go for both)
 
 - **Road lines: ready-made models miss the bar twice, both times on yellow** (`scripts/road_line_trial.py`, `results/road_line_trial.json`, labels in `eval/road_line_*.csv`). SigLIP 2: yellow right 6 of 12. Grounding DINO on 200 new photos: yellow right 12 of 16, white 90%. About half of road photos show a line and 15% a yellow one, so the clue is worth having, but it needs a reader of our own. The 400 labelled photos can test one; the settings above should not be tuned further on them.
-- Ways forward, Alex's call: train a reader on country-level line colours, as driving side was, tested on the 400 labels; or use the detector's certainty as soft evidence and let the clue rule decide.
+- **Decided 2026-12-23: build our own reader, after poles.** Short plan in `docs/plan_road_lines.md`; its hard part is a sourced list of each country's line colours. Nothing is built yet.
 - **Poles: photos and boxes are being collected.** `scripts/fetch_full_size.py` saves 40,388 training photos at full size to `M:/astrolabe/train512`; `scripts/find_poles.py` writes boxes to `M:/astrolabe/poles`. Both can be stopped and restarted. Logs: `M:/astrolabe/fetch_full.log`, `find_poles.log`.
-- **No pole model is trained until Alex decides on `docs/plan_poles.md`:** the clue rule judges on countries the model never saw, which a model that names countries can't pass.
+- **Pole models: Alex said go on 2026-12-23.** The rule change is in `docs/clue_rule.md`, the settings and the bar in `docs/plan_poles.md`, both fixed before training. `scripts/train_poles.py` trains five pole models and five off-pole controls and writes `results/poles_check.json`. It starts by itself once `M:/astrolabe/poles/05.parquet` exists (log `M:/astrolabe/train_poles.log`) and can be stopped and restarted.
+- **Then:** if the check fails, drop the clue and leave the test half alone. If it passes, still to write: finding poles in the test photos, the pole answers, and the clue in `sources.py`; then judge it once with `scripts/judge_clue.py`.
 - Seen on the way: in 1 of these 400 photos the face finder blurred most of the road by mistake. About 1 in 20 is upside down.
 
 ### 4d groundwork: what we may use to find objects (checked 2026-12-22)

@@ -1,0 +1,34 @@
+# Plan: our own road-line reader
+
+Written 2026-12-23. Alex said yes to building it, after poles. **Nothing is built yet.** The ready-made readers missed the bar twice on yellow (`docs/experiments.md`).
+
+## The idea
+
+Train as we did for driving side: a photo's label is what its country normally paints, not what someone saw in it. The model gets a road photo and answers two questions: is the centre line yellow or white, and is the edge line yellow or white?
+
+## The hard part: the list of colours
+
+A first search on 2026-12-23 found no single official list by country. What there is:
+
+- National road codes. Reliable, but one country at a time.
+- The Vienna Convention on Road Signs and Signals allows both white and yellow, so belonging to it settles nothing.
+- Player guides cover many countries, but they disagree on some and give no sources.
+
+So:
+
+1. Make a table with, per country, the usual centre colour, the usual edge colour, the source, and "mixed" or "unknown" where that is the honest answer.
+2. Train only on countries backed by a road code or by two independent sources that agree. Mixed and unknown countries are left out of training, and the clue stays neutral about them.
+3. The table comes from sources, never from our 400 labelled photos or from the test sets. The 400 labels then check it: where they disagree with the table often, the table's entry goes to "mixed" *before* training, and that is noted.
+
+## The danger
+
+"This looks like the USA, so yellow" gives the right answer without looking at the road. The mirror trick doesn't help, because a flipped yellow line is still yellow. Instead:
+
+- Five models, each skipping a fifth of the countries, judged on the countries they skipped. That is the normal clue rule; no exception is needed.
+- Half the training photos have yellow and white swapped by recolouring, and their labels swapped too, *if* a quick trial shows the recolouring looks real. If it doesn't, this is dropped and said so.
+
+## The bar
+
+The same as for the ready-made readers, on the 400 labelled photos: when it names a colour, right at least 80% of the time for yellow and for white, and right answers in at least 15% of photos. The 400 have now been used for two tries, so their score is a check, not proof. The proof is the clue rule on the test half.
+
+One weakness: point 3 uses the 400 labels to correct the table, so they are not fully independent of the model. If more than a few entries change that way, 200 new photos get labelled for the final check.

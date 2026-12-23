@@ -1,0 +1,14 @@
+# Settings for scripts/train_poles.py. Fixed before the first run; see docs/plan_poles.md.
+model: convnext_tiny.in12k   # timm, Apache-2.0
+height: 384                  # poles are tall and thin
+width: 128
+batch: 48
+epochs: 12
+lr: 3.0e-4                   # new output layer
+backbone_lr: 5.0e-5          # pretrained layers
+weight_decay: 0.05
+warmup: 0.05                 # share of steps
+smoothing: 0.1
+workers: 3
+seed: 0
+shards: 6

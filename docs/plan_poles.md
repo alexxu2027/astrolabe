@@ -1,6 +1,6 @@
 # Plan: utility poles as a clue
 
-Written 2026-12-23, before any pole model is trained or scored. **Steps 1 and 2 are under way. Steps 3 to 5 wait for Alex.**
+Written 2026-12-23, before any pole model is trained or scored. **Alex approved the plan and the rule change on 2026-12-23.** The details below were fixed the same day, before any model was trained.
 
 ## The idea
 
@@ -18,7 +18,18 @@ Pole material, crossarms, insulators and base paint differ between countries. Th
 
 The rule says a trained clue is judged by models that never trained on the photo's country. That works for driving side, which has two answers shared by many countries. It can't work here: a model that has never seen a country can't name it.
 
-**Proposed change, for this kind of clue only, to be decided before anything is scored:** judge it with models that never saw the photo's *photographer*, and also require step 4. All other parts of the rule stay the same.
+**The change, for this kind of clue only (decided 2026-12-23, before anything was trained or scored):** it is judged with models that never saw the photo's *photographer*, and it must also pass step 4. All other parts of the rule stay the same.
+
+## Fixed before training
+
+- **Which poles:** detector certainty 0.35 or more, at least 96 px tall in a photo 512 px high, at most three per photo. The first shard gives about 1,700 photos with such a pole, so six should give about 10,000.
+- **Which countries:** those with at least 20 such photos. A model that trained on fewer than 5 cut-outs from a country says nothing about it, either way.
+- **Off-pole cut-outs:** same size and height, moved to a random free spot that touches no box, doubtful ones included. They can show lamp posts and signs, which makes the test harder for the poles, not easier.
+- **Training:** `conf/poles.yaml`, the same for both kinds, one version, the last epoch counts. No setting is chosen by looking at the answers.
+- **Photographers:** a fixed hash of the name decides which of the five models never sees a person. It also decides which model answers a test photo, whether or not the person is in the training photos.
+- **The bar for step 4** (`scripts/train_poles.py` checks it): on photos by photographers the model never saw, the pole models give the true country at least 10% more probability than the controls do (0.10 as a log), with the 95% range above zero. The range redraws whole countries and whole photographers. The pole models must also beat knowing nothing, again with the range above zero.
+- **Reported next to it, not deciding:** the same comparison without the busiest photographer, who took about one photo in six.
+- If step 4 fails, the clue is dropped and the test half is not used.
 
 ## What could go wrong
 
