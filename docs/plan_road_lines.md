@@ -1,6 +1,6 @@
 # Plan: our own road-line reader
 
-Written 2026-12-23. Alex said yes to building it, after poles. **Nothing is built yet.** The ready-made readers missed the bar twice on yellow (`docs/experiments.md`).
+Written 2026-12-23. Alex said yes to building it, after poles. **The colour table is built; no model is.** The ready-made readers missed the bar twice on yellow (`docs/experiments.md`).
 
 ## The idea
 
@@ -19,6 +19,20 @@ So:
 1. Make a table with, per country, the usual centre colour, the usual edge colour, the source, and "mixed" or "unknown" where that is the honest answer.
 2. Train only on countries backed by a road code or by two independent sources that agree. Mixed and unknown countries are left out of training, and the clue stays neutral about them.
 3. The table comes from sources, never from our 400 labelled photos or from the test sets. The 400 labels then check it: where they disagree with the table often, the table's entry goes to "mixed" *before* training, and that is noted.
+
+## The table (built 2026-12-23)
+
+`scripts/build_line_colours.py` writes `src/astrolabe/line_colours.csv` from its sources by a fixed rule: a colour is known if a road manual states it or two sources agree.
+
+| | Yellow | White | Mixed | One source only | Unknown |
+|---|---|---|---|---|---|
+| Centre line | 16 | 55 | 39 | 77 | 3 |
+| Edge line | 5 | 4 | 30 | 86 | 65 |
+
+- **Centre lines can go ahead.** The 16 yellow ones include Canada, the US, Colombia, Ecuador, Norway and Thailand.
+- **Edge lines can't, by this rule.** Only one source covers most countries. Yellow edges are a strong sign of southern Africa, Ireland or Israel, so they are worth more sources, but the first model answers only the centre-line question.
+- "Two sources" is weaker than it sounds: one is a players' site and the other one Wikipedia editor's map, and both may come from looking at the same street photos.
+- Uruguay's own manual shows why "mixed" matters: white where overtaking is allowed, yellow where it is banned.
 
 ## The danger
 
