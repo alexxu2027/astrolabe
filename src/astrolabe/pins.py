@@ -9,6 +9,7 @@ MODELS = {
     "geolocal/StreetCLIP": "e3561ba2ad9bf14c9efd6b0092607b8497efbfea",
     "IDEA-Research/grounding-dino-base": "12bdfa3120f3e7ec7b434d90674b3396eccf88eb",
     "facebook/dinov2-with-registers-large": "e4c89a4e05589de9b3e188688a303d0f3c04d0f3",
+    "google/siglip2-large-patch16-512": "49488218e80259885f3be61d7a9455faf833b7a8",
     "nicolas-dufour/PLONK_OSV_5M": "e23229f4dd91d52560e8827f5bb2c68257fa162f",
     "nicolas-dufour/PLONK_YFCC": "4f358d09938a89ed239a847777729e95c5d187bc",
     "osv5m/baseline": "71548b90ac4a1aa7c37839841f411a06da82b1a6",

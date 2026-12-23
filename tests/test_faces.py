@@ -73,9 +73,11 @@ def test_photos_come_back_blurred_and_unsearched_ones_are_refused(tmp_path):
 
 
 def test_no_script_opens_evaluation_photos_directly():
+    # fetch_full_size.py and road_line_trial.py blur what they save; cut_poles.py only reads what fetch_full_size.py saved.
     # These do the finding, measuring and blurring; seal_everyday.py saves new downloads without their metadata;
     # object_trial.py uses photos outside every test set and blurs each one before the detector sees it.
-    allowed = {"find_faces.py", "blur_cost.py", "build_train_set.py", "seal_everyday.py", "object_trial.py"}
+    allowed = {"find_faces.py", "blur_cost.py", "build_train_set.py", "seal_everyday.py", "object_trial.py",
+               "fetch_full_size.py", "road_line_trial.py", "cut_poles.py"}
     for f in (Path(__file__).parents[1] / "scripts").glob("*.py"):
         if f.name not in allowed:
             assert "Image.open" not in f.read_text(encoding="utf-8"), f.name

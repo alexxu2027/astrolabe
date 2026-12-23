@@ -32,13 +32,13 @@ import pandas as pd
 from PIL import Image, ImageDraw
 
 from astrolabe.datasets import ROOT, SEALED
+from astrolabe.detect import MODEL
 from astrolabe.faces import blur_faces
 
 OSV = ROOT / "data" / "osv5m"
 LOCAL = ROOT / "data" / "object_trial"
 BOXES = ROOT / "eval" / "object_trial_boxes.csv"
 CONFIRM_BOXES = ROOT / "eval" / "object_trial_confirm_boxes.csv"
-MODEL = "IDEA-Research/grounding-dino-base"
 # What the detector is asked for, and what we count it as. None: a lookalike, asked for so it has its own name.
 ASK = {"utility pole": "pole", "street light": None, "tree trunk": None, "fence post": None,
        "bollard": "bollard", "roadside marker post": "bollard", "traffic sign": "sign", "billboard": None}
@@ -73,48 +73,19 @@ def pick(n: int, seed: int) -> pd.DataFrame:
 
 
 def find(photos: pd.DataFrame, boxes: Path, only: str | None = None, lowest: float = LOWEST) -> None:
-    import torch
-    from torchvision.ops import nms
-    from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
-
-    from astrolabe.pins import MODELS
+    from astrolabe.detect import Detector
 
     if boxes.exists():
         raise SystemExit(f"{boxes} exists; it may hold judgements. Move it away first.")
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    proc = AutoProcessor.from_pretrained(MODEL, revision=MODELS[MODEL])
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL, revision=MODELS[MODEL]).to(dev).eval()
-    prompt = " . ".join(ASK) + " ."
+    detector = Detector(list(ASK))
     (LOCAL / "photos").mkdir(parents=True, exist_ok=True)
     rows = []
     for r in photos.itertuples():
         im = blur_faces(Image.open(r.path).convert("RGB"))[0]
         im.save(LOCAL / "photos" / f"{r.id}.jpg", quality=92)
-        x = proc(images=im, text=prompt, return_tensors="pt").to(dev)
-        with torch.no_grad():
-            out = model(**x)
-        # Each phrase is a run of tokens between full stops; a box's score for a phrase is its best token.
-        toks = proc.tokenizer.convert_ids_to_tokens(x["input_ids"][0])
-        spans, cur = [], []
-        for j, t in enumerate(toks):
-            if t == ".":
-                spans.append(cur)
-                cur = []
-            elif t not in ("[CLS]", "[SEP]"):
-                cur.append(j)
-        assert len(spans) == len(ASK), spans
-        p = out.logits[0].sigmoid()
-        s = torch.stack([p[:, k].max(1).values for k in spans], 1)
-        score, what = s.max(1)
-        c = out.pred_boxes[0] * torch.tensor([im.width, im.height] * 2, device=dev)
-        box = torch.cat([c[:, :2] - c[:, 2:] / 2, c[:, :2] + c[:, 2:] / 2], 1)
-        ok = score >= lowest
-        score, what, box = score[ok], what[ok], box[ok]
-        for k in nms(box.float(), score.float(), 0.5).tolist():
-            phrase = list(ASK)[what[k]]
+        for phrase, sure, *box in detector(im, lowest):
             if ASK[phrase] and only in (None, ASK[phrase]):
-                rows.append([r.id, r.country, r.half, ASK[phrase], phrase, round(score[k].item(), 3),
-                             *(round(v, 1) for v in box[k].tolist()), ""])
+                rows.append([r.id, r.country, r.half, ASK[phrase], phrase, round(sure, 3), *(round(v, 1) for v in box), ""])
     df = pd.DataFrame(rows, columns=["photo", "country", "half", "object", "asked", "score", "x0", "y0", "x1", "y1", "right"])
     df = df.sort_values(["object", "half", "score"], ascending=[True, False, False]).reset_index(drop=True)
     df.insert(0, "box", df.index)
