@@ -37,6 +37,7 @@ def steps() -> list[tuple[str, list[str]]]:
     out += [(f"ocr-{ds}", ["run_ocr.py", "--dataset", ds]) for ds in SETS]
     out += [(f"maps-{ds}-{b}", ["score_maps.py", "--dataset", ds, "--base", b, "--workers", "8"])
             for ds in SETS for b in ("uniform", "land")]
+    out += [(f"driving-{ds}", ["predict_drive_side.py", "--dataset", ds]) for ds in SETS]
     return out + [("fuse", ["fuse.py"]), ("confidence", ["confidence.py"]), ("site", ["make_site.py"])]
 
 
@@ -66,7 +67,7 @@ def run() -> None:
         mark = DONE / f"{name}.done"
         if mark.exists():
             continue
-        if name.startswith(("guess", "candidates", "ocr")) and free_mb() < NEED_FREE_MB:
+        if name.startswith(("guess", "candidates", "ocr", "driving")) and free_mb() < NEED_FREE_MB:
             raise SystemExit(f"Stopped before {name}: only {free_mb()} MB of graphics memory is free. Run again later.")
         if name == "fuse" and not all(ocr_complete(ds) for ds in SETS):
             raise SystemExit("Stopped before fuse: some photos have not been read for text.")

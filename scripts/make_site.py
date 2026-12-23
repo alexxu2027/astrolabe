@@ -35,7 +35,18 @@ from astrolabe.fusion import CountryTable, FusionModel, fuse, stack, zero_shot_f
 from astrolabe.geo import haversine_km
 from astrolabe.halves import tune_mask
 from astrolabe.hexmap import Base, cell_area_km2, num_cells
-from astrolabe.sources import EVERYDAY_PROMPTS, MAP_SOURCES, ROAD_PROMPTS, describe_text, load_text_clues, source_maps, streetclip_clue
+from astrolabe.sources import (
+    EVERYDAY_PROMPTS,
+    MAP_SOURCES,
+    ROAD_PROMPTS,
+    SOURCES,
+    add_trained_clues,
+    describe_text,
+    load_text_clues,
+    source_maps,
+    streetclip_clue,
+)
+from astrolabe.sources import LABELS as SOURCE_LABELS
 from astrolabe.why import explain_photo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,6 +94,8 @@ def main() -> None:
     args = ap.parse_args()
 
     model = FusionModel.load(RESULTS / "fusion_model.json")
+    if model.sources != SOURCES:
+        raise SystemExit("results/fusion_model.json was made with other sources. Run scripts/fuse.py first.")
     f = RESULTS / "confidence.json"
     if not f.exists():
         raise SystemExit("Run scripts/confidence.py first.")
@@ -116,7 +129,7 @@ def main() -> None:
     clues = [streetclip_clue(row, prior.codes) for row in prior.country_probs(emb)]
     text_emb = prior.encoder.encode_text(ROAD_PROMPTS + EVERYDAY_PROMPTS)
     g = model.road_likeness(zero_shot_feature(emb, text_emb[:len(ROAD_PROMPTS)], text_emb[len(ROAD_PROMPTS):]))
-    texts = load_text_clues("osv5m", ids, borders)
+    texts = add_trained_clues(load_text_clues("osv5m", ids, borders), "osv5m", ids, list(country_cells))
 
     photos = Photos(get("osv5m"))
     (SITE / "img").mkdir(parents=True, exist_ok=True)
@@ -141,7 +154,7 @@ def main() -> None:
             "why": {"line": why["line"], "word": why["word"], "conf": round(why["conf"], 3),
                     "answer": country_name(why["country"]), "road_like": round(float(g[j]), 3),
                     "text": describe_text(texts[j]),
-                    "sources": [{"label": LABELS.get(p["source"], p["source"]), "source": p["source"],
+                    "sources": [{"label": (SOURCE_LABELS | LABELS)[p["source"]], "source": p["source"],
                                  "weight": round(p["weight"], 2), "push": round(p["push"], 2),
                                  "own": country_name(p["own"]), "own_p": round(p["own_p"], 3)}
                                 for p in sorted(why["parts"], key=lambda p: -abs(p["push"]))]},

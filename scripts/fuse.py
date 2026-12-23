@@ -24,11 +24,11 @@ Writes results/fusion_comparison.md, fusion_metrics.json, fusion_model.json (eve
 needed at run time; see fusion.FusionModel) and fusion_examples.md (explanations for a few OSV-5M road photos; no
 per-photo Im2GPS3k output is written, as those photos are not ours to show).
 
-With --clue drive_side, our driving-side clue joins the sources and everything is
-written to results/with_drive_side/ instead, so the two can be compared
-(scripts/judge_clue.py) before the clue is adopted.
+Our own driving-side clue is one of the sources. With --without drive_side it is
+left out and everything is written to results/without_drive_side/ instead, so
+the two can be compared (scripts/judge_clue.py).
 
-Usage: uv run python scripts/fuse.py [--workers 4] [--clue drive_side]
+Usage: uv run python scripts/fuse.py [--workers 4] [--without drive_side]
 """
 
 from __future__ import annotations
@@ -66,17 +66,17 @@ from astrolabe.sources import (  # noqa: E402
     SOURCES,
     TEXT_SOURCES,
     TRAINED_SOURCES,
+    add_trained_clues,
     describe_text,
-    enable,
-    load_side_clues,
     load_text_clues,
     source_maps,
     streetclip_clue,
     text_map,
+    use_trained,
 )
 
 RESULTS = ROOT / "results"
-OUT = RESULTS  # where this run writes; changed by --clue
+OUT = RESULTS  # where this run writes; changed by --without
 RES = 3
 DATASETS = ["osv5m", "im2gps3k"]
 
@@ -86,9 +86,8 @@ DATASETS = ["osv5m", "im2gps3k"]
 _G: dict = {}
 
 
-def _init(base, country_cells, settings, table=None, clue=None):
-    if clue:
-        enable(clue)  # each worker process has its own source list
+def _init(base, country_cells, settings, table=None, trained=()):
+    use_trained(list(trained))  # each worker process has its own source list
     _G.update(base=base, cc=country_cells, settings=settings, table=table)
 
 
@@ -224,12 +223,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=None, help="photos per test set, for a quick trial")
-    ap.add_argument("--clue", choices=["drive_side"], default=None, help="add a clue of ours and write elsewhere")
+    ap.add_argument("--without", choices=list(TRAINED_SOURCES), default=None, help="leave out a clue of ours and write elsewhere")
     args = ap.parse_args()
     global OUT
-    if args.clue:
-        enable(args.clue)
-        OUT = RESULTS / f"with_{args.clue}"
+    if args.without:
+        use_trained([c for c in TRAINED_SOURCES if c != args.without])
+        OUT = RESULTS / f"without_{args.without}"
     OUT.mkdir(parents=True, exist_ok=True)
 
     from astrolabe.countries import CountryLookup
@@ -290,9 +289,7 @@ def main() -> None:
         sims = e @ text.T
         zs = sims[:, :len(ROAD_PROMPTS)].mean(axis=1) - sims[:, len(ROAD_PROMPTS):].mean(axis=1)
         text = load_text_clues(ds_name, list(truth.id), borders)
-        if args.clue:
-            side = load_side_clues(ds_name, list(truth.id), list(country_cells))
-            text = [{**(x or {}), args.clue: c} for x, c in zip(text, side)]
+        text = add_trained_clues(text, ds_name, list(truth.id), list(country_cells))
         data[ds_name] = {"truth": truth, "clues": clues, "cands": cand_lists, "ds": ds, "emb": emb, "zs": zs,
                          "text": text}
         del prior, emb
@@ -314,7 +311,7 @@ def main() -> None:
             return data[d]["clues"]
         return [(x or {}).get(name) for x in data[d]["text"]]
 
-    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, args.clue)) as ex:
+    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, TRAINED_SOURCES)) as ex:
         for name in ["streetclip"] + TEXT_SOURCES + TRAINED_SOURCES:
             per_d = {}
             for d in DATASETS:
@@ -337,7 +334,7 @@ def main() -> None:
 
     # 4. Stacks for every photo.
     stacks = {}
-    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, args.clue)) as ex:
+    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, TRAINED_SOURCES)) as ex:
         for d in DATASETS:
             t = data[d]["truth"]
             jobs = list(zip(data[d]["cands"], zip(data[d]["clues"], data[d]["text"]), t.latitude, t.longitude))
@@ -428,7 +425,7 @@ def main() -> None:
     examples = []
     n_img = len(IMAGE_SOURCES)
     eye = [np.eye(K)[k] for k in range(n_img)]  # each image source alone (text clues alone are mostly flat)
-    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, table, args.clue)) as ex:
+    with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, table, TRAINED_SOURCES)) as ex:
         for d in DATASETS:
             t = data[d]["truth"]
             test_idx = np.flatnonzero(~t["tune"].to_numpy())
@@ -477,7 +474,7 @@ def main() -> None:
                                      "guess": [r["country"] for r in rows], "conf": [r["conf"] for r in rows]})
                        for half, idx, g, rows in (("tune", tune_idx, g_t, tune_rows),
                                                   ("test", test_idx, g_test[chosen], test_rows))]
-                      ).to_csv(CAND.parent / f"fused_scores{'_' + args.clue if args.clue else ''}_{d}.csv", index=False)
+                      ).to_csv(CAND.parent / f"fused_scores{'_without_' + args.without if args.without else ''}_{d}.csv", index=False)
             drop = {}
             for name, w in ablations.items():
                 ls = float(np.mean(test_pool.log_scores(w)))

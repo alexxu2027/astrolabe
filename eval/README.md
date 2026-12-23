@@ -25,3 +25,7 @@ The sample above and Im2GPS3k have been scored many times while the tool was bei
 - **Everyday photos**, list and photos kept locally: `scripts/seal_everyday.py`. Phone photos from Wikimedia Commons under open licenses, taken since June 2024, with the phone's own position. At most 15 per country, 2 per photographer in a country and 6 per photographer overall.
 
 What they can't show: the road set comes from the same source as the training photos, so it measures road photos of the Mapillary kind, and most of its photographers probably have photos in OSV-5M's training list too, which flatters models trained on it (see `results/photographers.md`). People choose what to upload to Commons, so the everyday set leans towards sights and buildings and away from family photos. Searches start from towns of 15,000 people or more, so remote places are thin.
+
+# Object trial
+
+`object_trial_photos.csv` and `object_trial_confirm_photos.csv` list 200 and 150 OSV-5M test photos that are in none of the sets above, with their photographers; the `_boxes.csv` files hold the objects a detector found in them and whether each box was right, judged by eye (`scripts/object_trial.py`, `docs/experiments.md`). Same license and attribution as the road sample.

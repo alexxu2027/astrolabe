@@ -7,8 +7,7 @@ Sources, in the order fusion weights use (results/fusion_model.json):
   plonk, plonk_yfcc, osv5m_baseline, geoclip   maps from candidate points
   streetclip                                   StreetCLIP's zero-shot country guesses
   script, language, web_phone, place           text clues from OCR (None when they don't fire)
-  drive_side                                   our own model; off unless enable("drive_side") is called,
-                                               until it passes docs/clue_rule.md
+  drive_side                                   our own model, in use since it passed docs/clue_rule.md
 """
 
 from __future__ import annotations
@@ -28,8 +27,8 @@ MAP_SOURCES = ["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"]
 IMAGE_SOURCES = MAP_SOURCES + ["streetclip"]
 # A text clue that doesn't fire on a photo is a flat map there (no effect).
 TEXT_SOURCES = ["script", "language", "web_phone", "place"]
-SOURCES = IMAGE_SOURCES + TEXT_SOURCES
-TRAINED_SOURCES: list[str] = []  # clues from models we trained, in use
+TRAINED_SOURCES = ["drive_side"]  # clues from models we trained, in use
+SOURCES = IMAGE_SOURCES + TEXT_SOURCES + TRAINED_SOURCES
 LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",
           "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",
           "language": "Text: language", "web_phone": "Text: web endings and phone codes",
@@ -45,13 +44,13 @@ CLUE_MASS = 0.999  # StreetCLIP's clue keeps its most likely countries up to thi
 CLUE_MAX = 40
 
 
-def enable(clue: str) -> None:
-    """Add one of our trained clues to the sources, in this process. The lists change in place."""
-    if clue != "drive_side":
-        raise ValueError(f"unknown clue {clue!r}")
-    if clue not in SOURCES:
-        TRAINED_SOURCES.append(clue)
-        SOURCES.append(clue)
+def use_trained(names: list[str]) -> None:
+    """Set which of our trained clues are in use, in this process. The lists change in place."""
+    unknown = set(names) - set(TRAINED_LOADERS)
+    if unknown:
+        raise ValueError(f"unknown clues: {sorted(unknown)}")
+    TRAINED_SOURCES[:] = names
+    SOURCES[:] = IMAGE_SOURCES + TEXT_SOURCES + TRAINED_SOURCES
 
 
 def side_clue(logit: float, temperature: float, codes) -> dict:
@@ -77,6 +76,16 @@ def load_side_clues(ds_name: str, ids: list[str], codes) -> list[dict | None]:
     t = json.loads((ROOT / "results" / "drive_side_folds.json").read_text(encoding="utf-8"))["temperature"]
     s = pd.read_csv(BLURRED / "drive_side" / f"{ds_name}.csv", dtype={"id": str}).set_index("id")["logit"]
     return [side_clue(float(s.loc[i]), t, codes) for i in ids]
+
+
+TRAINED_LOADERS = {"drive_side": load_side_clues}
+
+
+def add_trained_clues(texts: list[dict | None], ds_name: str, ids: list[str], codes) -> list[dict | None]:
+    """The photos' text clues with the trained clues in use added to them."""
+    for name in TRAINED_SOURCES:
+        texts = [{**(t or {}), name: c} for t, c in zip(texts, TRAINED_LOADERS[name](ds_name, ids, codes), strict=True)]
+    return texts
 
 
 def streetclip_clue(probs: np.ndarray, codes) -> dict[str, float]:

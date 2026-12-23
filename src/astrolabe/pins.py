@@ -7,6 +7,7 @@ OSV-5M baseline code by scripts/fetch_osv5m_baseline.py.
 
 MODELS = {
     "geolocal/StreetCLIP": "e3561ba2ad9bf14c9efd6b0092607b8497efbfea",
+    "IDEA-Research/grounding-dino-base": "12bdfa3120f3e7ec7b434d90674b3396eccf88eb",
     "facebook/dinov2-with-registers-large": "e4c89a4e05589de9b3e188688a303d0f3c04d0f3",
     "nicolas-dufour/PLONK_OSV_5M": "e23229f4dd91d52560e8827f5bb2c68257fa162f",
     "nicolas-dufour/PLONK_YFCC": "4f358d09938a89ed239a847777729e95c5d187bc",

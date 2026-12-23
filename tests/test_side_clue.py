@@ -43,6 +43,8 @@ def test_clue_tips_an_undecided_map_and_says_so():
     assert push[1] > 0
     out = explain_photo(st, w, table, 0.9, sources, {"drive_side": clue})
     assert "Traffic seems to drive on the left (95% sure)." in out["line"]
+    everyday = explain_photo(st, w, table, 0.1, sources, {"drive_side": clue})
+    assert "Traffic" not in everyday["line"]  # the model is close to guessing on everyday photos
     fixed = explain_photo(st, w, table, 0.9, sources, None, {"intercept": 0.0, "confidence": 1.0, "road_like": -9.0})
     assert fixed["conf"] < 0.1 and fixed["word"] == "unsure" and fixed["country"] == out["country"]
     unsure, m0 = side(0.2)
@@ -50,9 +52,9 @@ def test_clue_tips_an_undecided_map_and_says_so():
     assert "Traffic" not in explain_photo(st, w, table, 0.9, sources, {"drive_side": unsure})["line"]
 
 
-def test_the_clue_is_off_unless_enabled():
-    code = ("from astrolabe import sources as s; a = list(s.SOURCES); s.enable('drive_side'); s.enable('drive_side'); "
-            "assert 'drive_side' not in a and s.SOURCES == a + ['drive_side'] and s.TRAINED_SOURCES == ['drive_side']")
+def test_the_clue_is_on_and_can_be_left_out():
+    code = ("from astrolabe import sources as s; a = list(s.SOURCES); s.use_trained([]); b = list(s.SOURCES); "
+            "s.use_trained(['drive_side']); assert a == b + ['drive_side'] == s.SOURCES and 'drive_side' not in b")
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
@@ -100,3 +102,12 @@ def test_merging_equal_rows_changes_no_score():
     before, after = Pool(a, [r for r, _ in rows]), Pool(b, [r for _, r in rows])
     np.testing.assert_allclose(after.log_scores(w), before.log_scores(w))
     np.testing.assert_allclose(after.objective(np.array(w))[1], before.objective(np.array(w))[1])
+
+
+def test_saved_recipe_matches_the_sources_in_use():
+    import json
+
+    from astrolabe.sources import ROOT, SOURCES
+
+    model = json.loads((ROOT / "results" / "fusion_model.json").read_text(encoding="utf-8"))
+    assert model["sources"] == SOURCES and len(model["recipes"]["road"]) == len(SOURCES)

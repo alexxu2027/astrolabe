@@ -1,7 +1,7 @@
 """Apply docs/clue_rule.md to a clue: fuse.py without it against fuse.py with it, on the test halves.
 
 Usage: uv run python scripts/judge_clue.py --clue drive_side [--tries 1]
-Run scripts/fuse.py and scripts/fuse.py --clue drive_side first. Add the line it prints to docs/clue_rule.md.
+Run scripts/fuse.py and scripts/fuse.py --without drive_side first. Add the line it prints to docs/clue_rule.md.
 """
 
 import argparse
@@ -15,7 +15,7 @@ from astrolabe.keep import gain, keep
 
 def compare(ds: str, clue: str, tries: int) -> dict:
     a, b = (pd.read_csv(BLURRED / f"fused_scores{tag}_{ds}.csv", dtype={"id": str}, keep_default_na=False).query("half == 'test'")
-            for tag in ("", f"_{clue}"))
+            for tag in (f"_without_{clue}", ""))
     m = a.merge(b, on="id", suffixes=("_before", "_after"), validate="one_to_one")
     assert len(m) == len(a) == len(b), "the two runs scored different photos"
     return gain(m["log_score_before"], m["log_score_after"], m["country_before"], m["photographer_before"], tries)

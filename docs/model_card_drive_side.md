@@ -1,6 +1,6 @@
 # Model card: driving side
 
-Says whether traffic in a street photo keeps left or right. Built for Astrolabe as one clue among several; not yet part of the combined map.
+Says whether traffic in a street photo keeps left or right. Built for Astrolabe as one clue among several, and part of the combined map since 2026-12-23. The numbers below are for the first model. The map uses five later ones, trained the same way on about three times the photos, each skipping a fifth of the countries (77.2% over 197 countries, `results/drive_side_folds.json`).
 
 - **Network:** ConvNeXt-Tiny (`timm/convnext_tiny.in12k`, Apache-2.0), fine-tuned in PyTorch (`scripts/train_drive_side.py`, settings in `conf/drive_side.yaml`). 4 passes of 150,000 draws, about 80 minutes on an RTX 3050.
 - **Training photos:** 186,548 OSV-5M photos (CC BY-SA 4.0) from 200 countries, faces blurred. OSV-5M's own driving-side column is wrong for eight places and was replaced (`src/astrolabe/driving.py`, checked against Wikidata).
@@ -27,7 +27,7 @@ Many photos show no usable road, so confidence matters: the surest half of its a
 
 - **Signs of overfitting:** accuracy on training photos rose from about 74% to 83% while unseen countries levelled off near 80% after the second pass. More passes would not help.
 - The ten countries' scores were printed after every pass. No choice was made from them, but they are no longer a fresh test.
-- Confidence is not calibrated yet, and it still answers when no road is visible.
+- This model's confidence is not calibrated (the five in the map are, with one temperature), and it still answers when no road is visible.
 - Some sure mistakes are on wide or one-way roads, or where a parked or overtaking vehicle is on the unusual side.
-- **Close to guessing on everyday photos:** 53% right on 400 of them, in a reviewer's quick check on 2026-12-22 that hasn't been repeated. A quarter of those photos are upright, a shape it hardly saw in training. The page must not mention driving side for them.
+- **Close to guessing on everyday photos:** 53% right on 400 of them, in a reviewer's quick check on 2026-12-22 that hasn't been repeated. A quarter of those photos are upright, a shape it hardly saw in training. The page never mentions driving side for them (`why.py`), and the map gives the clue little weight there.
 - **Photos stored on their side or upside down:** 52 to 57% right against 74% upright (200 photos from the unseen countries, turned on purpose). Its certainty drops too, from 83% to about 60% on average.

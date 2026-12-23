@@ -1,0 +1,77 @@
+{
+  "model": "IDEA-Research/grounding-dino-base",
+  "bar": {
+    "right": 0.8,
+    "share_of_photos": 0.15
+  },
+  "objects": {
+    "bollard": {
+      "all_boxes_right": 0.0,
+      "certainty_needed": 0.555,
+      "photos": 100,
+      "boxes": 0,
+      "right": 0.0,
+      "right_range": [
+        0.0,
+        1.0
+      ],
+      "share_of_photos": 0.0,
+      "share_range": [
+        0.0,
+        0.03699480747600191
+      ],
+      "passes": false
+    },
+    "pole": {
+      "all_boxes_right": 0.6601941747572816,
+      "certainty_needed": 0.25,
+      "photos": 100,
+      "boxes": 103,
+      "right": 0.6601941747572816,
+      "right_range": [
+        0.5644371441570132,
+        0.7444313115755855
+      ],
+      "share_of_photos": 0.29,
+      "share_range": [
+        0.21014706973984149,
+        0.3853907494000793
+      ],
+      "passes": false
+    },
+    "sign": {
+      "all_boxes_right": 0.8421052631578947,
+      "certainty_needed": 0.251,
+      "photos": 100,
+      "boxes": 19,
+      "right": 0.8421052631578947,
+      "right_range": [
+        0.6243407235682331,
+        0.9447962896007217
+      ],
+      "share_of_photos": 0.09,
+      "share_range": [
+        0.048071995163884884,
+        0.16226374696643667
+      ],
+      "passes": false
+    }
+  },
+  "confirm": {
+    "object": "pole",
+    "certainty": 0.35,
+    "photos": 150,
+    "boxes": 59,
+    "right": 0.864406779661017,
+    "right_range": [
+      0.7546010154508226,
+      0.9296590925031444
+    ],
+    "share_of_photos": 0.25333333333333335,
+    "share_range": [
+      0.19049020187252597,
+      0.32849556010602865
+    ],
+    "passes": true
+  }
+}

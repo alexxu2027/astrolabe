@@ -28,7 +28,7 @@ SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": 
 
 CONFIDENT, FAIRLY_SURE = 0.8, 0.5  # for the map's own confidence
 CONFIDENT_CORRECTED, FAIRLY_SURE_CORRECTED = 0.9, 0.7  # for the corrected one (scripts/confidence.py)
-SIDE_SURE = 0.8  # mention the driving side only when the model is at least this sure
+SIDE_SURE = 0.8  # mention the driving side only when the model is at least this sure, and only on road photos
 PUSH_FOR, PUSH_AGAINST = 0.5, -0.3  # pushes are in natural-log units: 0.5 is ~1.6x, -0.3 is ~0.74x
 
 
@@ -96,7 +96,7 @@ def explain_photo(st: Stack, weights, table: CountryTable, g: float, sources: li
         if bits:
             sentences.append("Text in the photo: " + _join(bits) + ".")
     side = (text or {}).get("drive_side")
-    if side and max(side["p_left"], 1 - side["p_left"]) >= SIDE_SURE and any(p["source"] == "drive_side" for p in used):
+    if side and g >= 0.5 and max(side["p_left"], 1 - side["p_left"]) >= SIDE_SURE and any(p["source"] == "drive_side" for p in used):
         p = max(side["p_left"], 1 - side["p_left"])
         sentences.append(f"Traffic seems to drive on the {'left' if side['p_left'] > 0.5 else 'right'} ({p:.0%} sure).")
     # Other views: a used source whose own pick was another country (it may still have backed this
