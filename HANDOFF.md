@@ -412,7 +412,15 @@ A full outside review of the repo came first. What changed, and what was measure
 - **Utility poles pass on the second try:** 86% right and in 25% of 150 new photos, at a certainty of 0.35 fixed beforehand. The first try missed the bar (66% right on its check half).
 - **Signs are found well but are rare** (9% of photos), and **bollards almost never appear** (2 boxes in 200 photos). GeoGuessr players can turn and drive around until they see one; we get one photo.
 - **Road paint** shows in close to half of the 60 photos looked at whole (a rough count by eye), so line colour and style could reach more photos than any of these objects.
-- Next: cut out poles from road photos in many countries and train a model on the cut-outs, judged under `docs/clue_rule.md` with models that never saw the photo's country group where possible. Only pole types shared by several countries can be tested on unseen countries, so this clue needs its own plan first. The full-size training photos were not kept, only 320 px copies, so cut-outs need a new download.
+- Next (started, see below): cut out poles from road photos in many countries and train a model on the cut-outs, judged under `docs/clue_rule.md` with models that never saw the photo's country group where possible. Only pole types shared by several countries can be tested on unseen countries, so this clue needs its own plan first. The full-size training photos were not kept, only 320 px copies, so cut-outs need a new download.
+
+### Road-line trial and pole photos (2026-12-23, Alex said go for both)
+
+- **Road lines: ready-made models miss the bar twice, both times on yellow** (`scripts/road_line_trial.py`, `results/road_line_trial.json`, labels in `eval/road_line_*.csv`). SigLIP 2: yellow right 6 of 12. Grounding DINO on 200 new photos: yellow right 12 of 16, white 90%. About half of road photos show a line and 15% a yellow one, so the clue is worth having, but it needs a reader of our own. The 400 labelled photos can test one; the settings above should not be tuned further on them.
+- Ways forward, Alex's call: train a reader on country-level line colours, as driving side was, tested on the 400 labels; or use the detector's certainty as soft evidence and let the clue rule decide.
+- **Poles: photos and boxes are being collected.** `scripts/fetch_full_size.py` saves 40,388 training photos at full size to `M:/astrolabe/train512`; `scripts/find_poles.py` writes boxes to `M:/astrolabe/poles`. Both can be stopped and restarted. Logs: `M:/astrolabe/fetch_full.log`, `find_poles.log`.
+- **No pole model is trained until Alex decides on `docs/plan_poles.md`:** the clue rule judges on countries the model never saw, which a model that names countries can't pass.
+- Seen on the way: in 1 of these 400 photos the face finder blurred most of the road by mistake. About 1 in 20 is upside down.
 
 ### 4d groundwork: what we may use to find objects (checked 2026-12-22)
 

@@ -29,3 +29,5 @@ What they can't show: the road set comes from the same source as the training ph
 # Object trial
 
 `object_trial_photos.csv` and `object_trial_confirm_photos.csv` list 200 and 150 OSV-5M test photos that are in none of the sets above, with their photographers; the `_boxes.csv` files hold the objects a detector found in them and whether each box was right, judged by eye (`scripts/object_trial.py`, `docs/experiments.md`). Same license and attribution as the road sample.
+
+`road_line_trial.csv` and `road_line_confirm.csv` list 200 OSV-5M test photos each, in none of the sets above, with the colour of the painted centre and edge lines judged by eye: `y` yellow, `w` white, `b` both, `n` none to see, `u` unclear (`scripts/road_line_trial.py`, `docs/experiments.md`). Same license and attribution as the road sample.

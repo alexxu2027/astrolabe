@@ -121,5 +121,36 @@
       0.5475557296835656
     ],
     "passes": false
+  },
+  "confirm": {
+    "reader": "asked",
+    "certainty": {
+      "yellow": 0.5,
+      "white": 0.35
+    },
+    "yellow": {
+      "photos_with_it": 32,
+      "said": 16,
+      "right": 0.75,
+      "right_range": [
+        0.5050123107060135,
+        0.8981809801576265
+      ]
+    },
+    "white": {
+      "photos_with_it": 99,
+      "said": 73,
+      "right": 0.9041095890410958,
+      "right_range": [
+        0.8150416221426189,
+        0.9527716456706489
+      ]
+    },
+    "share_of_photos": 0.355,
+    "share_range": [
+      0.29198518653239286,
+      0.42348015518392024
+    ],
+    "passes": false
   }
 }
