@@ -26,3 +26,8 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 
 | Date | Clue | Version | Road gain (range) | Everyday gain (range) | Kept? |
 |---|---|---|---|---|---|
+| 2026-12-23 | drive_side | 1: five models, each skipping a fifth of countries | +0.069 (+0.035 to +0.103) | +0.002 (-0.001 to +0.005) | yes |
+
+**What the driving-side clue changed on the test halves** (`results/with_drive_side/`): right country on road photos 62.4% to 63.8%, typical miss 114 to 109 km, x blind 1,248 to 1,338. Everyday photos: right country 68.6% both ways, x blind 1,421 to 1,424.
+
+**Photographers:** 965 of the 1,000 road test photos are by people whose other photos are in our training set. The gain is +0.056 on those and +0.423 on the other 35. That is no sign that the clue works by recognising photographers, but 35 photos are too few to measure it well.
