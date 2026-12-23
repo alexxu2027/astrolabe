@@ -174,3 +174,22 @@ def per_photo(ids, values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     out = np.zeros((len(names), values.shape[1]))
     np.add.at(out, k, values)
     return names, out / np.bincount(k)[:, None]
+
+
+def answers_for(ids: list[str], parts: list[tuple]) -> pd.DataFrame:
+    """One row per photo, poles or not: how many poles were used, then a column per country.
+
+    `parts` has (photo of each cut-out, log ratios, countries) for each model.
+    """
+    found = []
+    for who, values, codes in parts:
+        names, v = per_photo(who, values)
+        n = pd.Series(who).value_counts()
+        found.append(pd.DataFrame(v, columns=list(codes)).assign(id=names, poles=n[names].to_numpy()))
+    if not found:
+        return pd.DataFrame({"id": ids, "poles": 0})
+    t = pd.concat(found, ignore_index=True).set_index("id")
+    if t.index.has_duplicates:
+        raise ValueError("a photo was answered by two models")
+    t = t.reindex(ids).fillna(0.0).astype({"poles": int})
+    return t[["poles", *sorted(c for c in t.columns if c != "poles")]].rename_axis("id").reset_index()

@@ -19,7 +19,7 @@ SHORT = {"plonk": "PLONK (road-trained)", "plonk_yfcc": "PLONK (Flickr-trained)"
          "osv5m_baseline": "the OSV-5M model", "geoclip": "GeoCLIP", "streetclip": "StreetCLIP's country guess",
          "script": "the writing system in the photo", "language": "the language of the text",
          "web_phone": "a web address or phone code", "place": "a place name in the text",
-         "drive_side": "the side of the road people drive on"}
+         "drive_side": "the side of the road people drive on", "poles": "the utility poles"}
 SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": "Greek", "Deva": "Devanagari",
                 "Beng": "Bengali", "Thai": "Thai", "Hani": "Chinese characters", "Kana": "Japanese",
                 "Hang": "Korean", "Telu": "Telugu", "Knda": "Kannada", "Taml": "Tamil", "Geor": "Georgian",

@@ -26,9 +26,10 @@ per-photo Im2GPS3k output is written, as those photos are not ours to show).
 
 Our own driving-side clue is one of the sources. With --without drive_side it is
 left out and everything is written to results/without_drive_side/ instead, so
-the two can be compared (scripts/judge_clue.py).
+the two can be compared (scripts/judge_clue.py). A clue that isn't in use yet is
+tried with --with, which writes to results/with_<clue>/ and changes nothing else.
 
-Usage: uv run python scripts/fuse.py [--workers 4] [--without drive_side]
+Usage: uv run python scripts/fuse.py [--workers 4] [--without drive_side | --with poles]
 """
 
 from __future__ import annotations
@@ -65,6 +66,7 @@ from astrolabe.sources import (  # noqa: E402
     ROAD_PROMPTS,
     SOURCES,
     TEXT_SOURCES,
+    TRAINED_LOADERS,
     TRAINED_SOURCES,
     add_trained_clues,
     describe_text,
@@ -223,12 +225,19 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=None, help="photos per test set, for a quick trial")
-    ap.add_argument("--without", choices=list(TRAINED_SOURCES), default=None, help="leave out a clue of ours and write elsewhere")
+    one = ap.add_mutually_exclusive_group()
+    one.add_argument("--without", choices=list(TRAINED_SOURCES), default=None, help="leave out a clue of ours and write elsewhere")
+    one.add_argument("--with", dest="extra", choices=[c for c in TRAINED_LOADERS if c not in TRAINED_SOURCES], default=None,
+                     help="try a clue of ours that isn't in use and write elsewhere")
     args = ap.parse_args()
+    variant = f"without_{args.without}" if args.without else f"with_{args.extra}" if args.extra else ""
     global OUT
     if args.without:
         use_trained([c for c in TRAINED_SOURCES if c != args.without])
-        OUT = RESULTS / f"without_{args.without}"
+    if args.extra:
+        use_trained([*TRAINED_SOURCES, args.extra])
+    if variant:
+        OUT = RESULTS / variant
     OUT.mkdir(parents=True, exist_ok=True)
 
     from astrolabe.countries import CountryLookup
@@ -474,7 +483,7 @@ def main() -> None:
                                      "guess": [r["country"] for r in rows], "conf": [r["conf"] for r in rows]})
                        for half, idx, g, rows in (("tune", tune_idx, g_t, tune_rows),
                                                   ("test", test_idx, g_test[chosen], test_rows))]
-                      ).to_csv(CAND.parent / f"fused_scores{'_without_' + args.without if args.without else ''}_{d}.csv", index=False)
+                      ).to_csv(CAND.parent / f"fused_scores{'_' + variant if variant else ''}_{d}.csv", index=False)
             drop = {}
             for name, w in ablations.items():
                 ls = float(np.mean(test_pool.log_scores(w)))

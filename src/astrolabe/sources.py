@@ -8,6 +8,7 @@ Sources, in the order fusion weights use (results/fusion_model.json):
   streetclip                                   StreetCLIP's zero-shot country guesses
   script, language, web_phone, place           text clues from OCR (None when they don't fire)
   drive_side                                   our own model, in use since it passed docs/clue_rule.md
+  poles                                        our own model, not in use: it has to pass first
 """
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ SOURCES = IMAGE_SOURCES + TEXT_SOURCES + TRAINED_SOURCES
 LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",
           "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",
           "language": "Text: language", "web_phone": "Text: web endings and phone codes",
-          "place": "Text: place names", "drive_side": "Driving side (our model)", "all text clues": "all text clues"}
+          "place": "Text: place names", "drive_side": "Driving side (our model)",
+          "poles": "Utility poles (our model)", "all text clues": "all text clues"}
 
 PLACE_BANDWIDTH_KM = 50
 LANG_MIN_CONF = 0.6
@@ -78,7 +80,30 @@ def load_side_clues(ds_name: str, ids: list[str], codes) -> list[dict | None]:
     return [side_clue(float(s.loc[i]), t, codes) for i in ids]
 
 
-TRAINED_LOADERS = {"drive_side": load_side_clues}
+def pole_clue(ratios: dict[str, float], codes) -> dict:
+    """The pole models' answer for one photo, as a likelihood for every country.
+
+    `ratios` holds how much better each country explains the poles than an average one does, as a log. A country the
+    models can't name gets the average, 1: left out, it would count as the least likely of all (fusion.likelihood_map).
+    """
+    return {"best": max(ratios, key=ratios.get), "lik": {c: float(np.exp(ratios.get(c, 0.0))) for c in codes}}
+
+
+def load_pole_clues(ds_name: str, ids: list[str], codes) -> list[dict | None]:
+    """Pole clues in the order of ids, from scripts/predict_poles.py; None for a photo without a usable pole."""
+    import pandas as pd
+
+    from .datasets import BLURRED
+
+    t = pd.read_parquet(BLURRED / "poles" / f"{ds_name}.parquet").set_index("id")
+    missing = set(ids) - set(t.index)
+    if missing:
+        raise KeyError(f"{ds_name}: {len(missing)} photos were never searched for poles")
+    names = [c for c in t.columns if c != "poles"]
+    return [pole_clue(dict(zip(names, t.loc[i, names].astype(float))), codes) if t.at[i, "poles"] else None for i in ids]
+
+
+TRAINED_LOADERS = {"drive_side": load_side_clues, "poles": load_pole_clues}
 
 
 def add_trained_clues(texts: list[dict | None], ds_name: str, ids: list[str], codes) -> list[dict | None]:

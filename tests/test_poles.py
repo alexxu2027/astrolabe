@@ -92,3 +92,41 @@ def test_the_verdict_needs_the_pole_models_to_beat_the_controls(tmp_path, monkey
     out = T.check(d, codes)
     assert out["passes"] is reads_poles
     assert out["pole"]["log_ratio"] > 0 and out["pole_alone"]["low"] > 0
+
+
+def test_answers_become_a_clue_only_where_there_is_a_pole(tmp_path, monkeypatch):
+    import h3
+
+    from astrolabe import sources
+    from astrolabe.hexmap import Base
+    from astrolabe.poles import answers_for
+
+    parts = [(np.array(["a", "a"]), np.array([[2.0, -1.0], [0.0, -1.0]]), ["GB", "FR"]),
+             (np.array(["c"]), np.array([[-1.0, 0.5]]), ["GB", "FR"])]
+    t = answers_for(["a", "b", "c"], parts)
+    assert t["poles"].tolist() == [2, 0, 1] and t["GB"].tolist() == [1.0, 0.0, -1.0]
+    with pytest.raises(ValueError):
+        answers_for(["a"], [parts[0], parts[0]])
+
+    monkeypatch.setattr("astrolabe.datasets.BLURRED", tmp_path)
+    (tmp_path / "poles").mkdir()
+    t.to_parquet(tmp_path / "poles" / "x.parquet", index=False)
+    cells = {"GB": {h3.latlng_to_cell(52, -1, 3)}, "FR": {h3.latlng_to_cell(47, 2, 3)}, "PE": {h3.latlng_to_cell(-10, -75, 3)}}
+    a, b, c = sources.load_pole_clues("x", ["a", "b", "c"], list(cells))
+    assert b is None and a["best"] == "GB" and c["best"] == "FR"
+    base = Base(3, frozenset().union(*cells.values()))
+    m = sources.text_map("poles", a, 0.05, base, cells)
+    p = {k: m.prob_of_cell(next(iter(v))) for k, v in cells.items()}
+    assert p["GB"] > p["PE"] > p["FR"]  # Peru can't be named by the models, so it stays in the middle
+    with pytest.raises(KeyError):
+        sources.load_pole_clues("x", ["never searched"], list(cells))
+
+
+def test_test_photos_are_off_limits_until_the_pole_check_passes():
+    from pathlib import Path
+
+    from astrolabe.sources import TRAINED_LOADERS
+
+    assert "poles" in TRAINED_LOADERS
+    code = (Path(__file__).parents[1] / "scripts" / "predict_poles.py").read_text(encoding="utf-8")
+    assert code.index('["passes"]') < code.index("ds = get(")  # the check comes before any test photo
