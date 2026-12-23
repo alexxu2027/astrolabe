@@ -170,3 +170,64 @@ def grad_cam(model, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     with torch.enable_grad():
         cam = one(x, sign) + one(x.flip(3), -sign).flip(2)
     return base, cam
+
+
+def prepare(im, height: int, width: int) -> torch.Tensor:
+    """A photo with its faces blurred, as the models expect it: uint8 (3, height, width)."""
+    import cv2
+
+    cv2.setNumThreads(0)
+    im = np.asarray(im)
+    # Training photos were shrunk to 320 px first; do the same, so both have the same sharpness.
+    s = 320 / min(im.shape[:2])
+    if s < 1:
+        im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)), interpolation=cv2.INTER_AREA)
+    im = cv2.resize(im, (width, height), interpolation=cv2.INTER_AREA)
+    return torch.from_numpy(np.ascontiguousarray(im.transpose(2, 0, 1)))
+
+
+def load_fold_models(folder: Path, device: str, k: int = 5) -> tuple[list, object]:
+    """The five models of scripts/train_folds.py and their settings."""
+    import timm
+    from omegaconf import OmegaConf
+
+    models = []
+    for i in range(k):
+        ck = torch.load(Path(folder) / f"drive_side_f{i}" / "last.pt", map_location="cpu", weights_only=True)
+        cfg = OmegaConf.create(ck["cfg"])
+        assert cfg.fold == i and cfg.folds == k
+        m = timm.create_model(cfg.model, pretrained=False, num_classes=1)
+        m.load_state_dict(ck["model"])
+        models.append(m.to(device, memory_format=torch.channels_last).eval())
+    return models, cfg
+
+
+@torch.no_grad()
+def fold_logits(models, x: torch.Tensor, device: str) -> torch.Tensor:
+    """Each model's evidence for driving on the left: (photos, models)."""
+    x = to_input(x, device)
+    with torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
+        return torch.stack([left_logit(m, x).float() for m in models], 1).cpu()
+
+
+class LiveDriveSide:
+    """Driving side for a new photo, whose country nobody knows: the average of the five models.
+
+    The published scores use only the model that never trained on a photo's country. A live photo can't be treated
+    that way, so its average has its own temperature (results/drive_side_live.json, from scripts/score_drive_side_live.py).
+    Without that file this refuses to run, so an unmeasured confidence is never shown.
+    """
+
+    def __init__(self, folder: Path, settings: Path, device: str | None = None):
+        import json
+
+        self.temperature = float(json.loads(Path(settings).read_text(encoding="utf-8"))["temperature"])
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.models, self.cfg = load_fold_models(folder, self.device)
+
+    def __call__(self, photos: list, codes) -> list[dict]:
+        """One clue per photo, ready for the map. Blur faces before calling it."""
+        from .sources import side_clue
+
+        x = torch.stack([prepare(im, self.cfg.height, self.cfg.width) for im in photos])
+        return [side_clue(float(z), self.temperature, codes) for z in fold_logits(self.models, x, self.device).mean(1)]
