@@ -1,0 +1,86 @@
+{
+  "photos": 6000,
+  "countries": [
+    "GB",
+    "KR",
+    "LK",
+    "MX",
+    "NO",
+    "NZ",
+    "PH",
+    "PT",
+    "TH",
+    "ZA"
+  ],
+  "climate": {
+    "accuracy": 0.35318066157760813,
+    "photos": 5895,
+    "commonest_in_training": {
+      "guess": 0.024597116200169637,
+      "gain": 0.3285835453774385,
+      "range95": [
+        0.2147996053574746,
+        0.4611038490954482
+      ],
+      "countries_better": 10
+    },
+    "commonest_in_these_countries": {
+      "guess": 0.25750636132315524,
+      "gain": 0.09567430025445292,
+      "range95": [
+        -0.13356396882971674,
+        0.2891876228190086
+      ],
+      "countries_better": 8
+    }
+  },
+  "land_cover": {
+    "accuracy": 0.5249208201366895,
+    "photos": 5999,
+    "commonest_in_training": {
+      "guess": 0.3510585097516253,
+      "gain": 0.17386231038506417,
+      "range95": [
+        0.09723572309181924,
+        0.24406291118421053
+      ],
+      "countries_better": 9
+    },
+    "commonest_in_these_countries": {
+      "guess": 0.3510585097516253,
+      "gain": 0.17386231038506417,
+      "range95": [
+        0.09723572309181924,
+        0.24406291118421053
+      ],
+      "countries_better": 9
+    }
+  },
+  "soil": {
+    "accuracy": 0.33379766672470834,
+    "photos": 5743,
+    "commonest_in_training": {
+      "guess": 0.35260316907539613,
+      "gain": -0.018805502350687793,
+      "range95": [
+        -0.07715143327192618,
+        0.026000861217268103
+      ],
+      "countries_better": 5
+    },
+    "commonest_in_these_countries": {
+      "guess": 0.35260316907539613,
+      "gain": -0.018805502350687793,
+      "range95": [
+        -0.07715143327192618,
+        0.026000861217268103
+      ],
+      "countries_better": 5
+    }
+  },
+  "sea": {
+    "typical_error_log10": 0.4910781979560852,
+    "one_fixed_guess": 0.5146260261535645,
+    "closer_than_fixed_guess": 0.5006666666666667
+  }
+}

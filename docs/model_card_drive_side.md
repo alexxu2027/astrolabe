@@ -6,6 +6,8 @@ Says whether traffic in a street photo keeps left or right. Built for Astrolabe 
 - **Training photos:** 186,548 OSV-5M photos (CC BY-SA 4.0) from 200 countries, faces blurred. OSV-5M's own driving-side column is wrong for eight places and was replaced (`src/astrolabe/driving.py`, checked against Wikidata).
 - **Against learning countries instead of traffic:** half the photos are mirrored with the label swapped, left and right countries are drawn equally often, and ten countries were never trained on. The final pass was kept; none was picked by its score. Trained the same way but without mirroring, a second model scored 2.7 points lower on the held-out countries (range 1.8 to 3.5) and lower in all ten; both answer each photo together with its mirror image (`results/drive_side_compare.json`).
 
+**More training photos:** a second model with about three times the photos and the same number of steps scored 80.3% against 80.1%, a difference well within chance (`docs/experiments.md`).
+
 ## Results on 20,957 photos from the ten unseen countries
 
 Accuracy is averaged over countries, then over the two sides, so guessing scores 50%.
