@@ -52,10 +52,17 @@ def train(i: int, trial: bool) -> None:
 @torch.no_grad()
 def answers(i: int, df, dev: str):
     """Model i's evidence for driving on the left, for the photos from countries it never saw."""
-    ck = torch.load(BIG / "runs" / name(i) / "last.pt", map_location="cpu", weights_only=True)
+    file = BIG / "runs" / name(i) / "last.pt"
+    ck = torch.load(file, map_location="cpu", weights_only=True)
     cfg = OmegaConf.create(ck["cfg"])
     assert cfg.fold == i and cfg.folds == K
     d = df[df["country"].isin(held_out_countries(df, cfg))]
+    saved = file.with_name("answers.npz")  # so a stopped run doesn't redo finished models
+    made_from, ids = file.stat().st_mtime_ns, d["id"].to_numpy(dtype=str)
+    if saved.exists():
+        with np.load(saved) as z:
+            if int(z["made_from"]) == made_from and np.array_equal(z["ids"], ids):
+                return d.index, z["logit"]
     model = timm.create_model(cfg.model, pretrained=False, num_classes=1)
     model.load_state_dict(ck["model"])
     model = model.to(dev, memory_format=torch.channels_last).eval()
@@ -63,7 +70,11 @@ def answers(i: int, df, dev: str):
     for x, _ in DataLoader(DriveSide(d, BIG / "train320", cfg.height, cfg.width, False), batch_size=96, num_workers=3):
         with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
             out.append(left_logit(model, to_input(x, dev)).float().cpu())
-    return d.index, torch.cat(out).numpy()
+    logit = torch.cat(out).numpy()
+    tmp = saved.with_name("answers.part.npz")
+    np.savez(tmp, made_from=made_from, ids=ids, logit=logit)
+    os.replace(tmp, saved)
+    return d.index, logit
 
 
 def main() -> None:
