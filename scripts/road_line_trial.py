@@ -10,6 +10,10 @@ Usage, in order:
   uv run python scripts/road_line_trial.py look    photos to label, data/road_line_trial/ (local only)
   uv run python scripts/road_line_trial.py read    what the three readers say, results/road_line_answers.csv
   uv run python scripts/road_line_trial.py score   results/road_line_trial.json
+
+SigLIP 2 was chosen and missed the bar on yellow. "Asked" looked good on all 200
+photos, but that was seen afterwards, so --confirm runs the steps again on 200
+new photos with that reader and its two certainties fixed first.
 """
 
 import argparse
@@ -34,15 +38,25 @@ SAYS = {"yellow": ["a road with a yellow line painted on it", "a road with yello
         "white": ["a road with a white line painted on it", "a road with white lane markings"],
         None: ["a paved road with no painted lines", "a dirt road", "a photo with no road in it"]}
 N, SEED = 200, 12
+CONFIRM = {"reader": "asked", "certainty": {"yellow": 0.50, "white": 0.35}}
 
 
-def look() -> None:
+def confirm_files() -> None:
+    global LOCAL, LABELS, ANSWERS
+    LOCAL = ROOT / "data" / "road_line_confirm"
+    LABELS = ROOT / "eval" / "road_line_confirm.csv"
+    ANSWERS = ROOT / "results" / "road_line_confirm_answers.csv"
+
+
+def look(confirm: bool) -> None:
     if LABELS.exists():
         raise SystemExit(f"{LABELS} exists; it may hold labels. Move it away first.")
     used = pd.concat([pd.read_csv(ROOT / "eval" / f"object_trial{k}_photos.csv", dtype={"id": str}) for k in ("", "_confirm")])
+    if confirm:
+        used = pd.concat([used, pd.read_csv(ROOT / "eval" / "road_line_trial.csv", dtype={"id": str})])
     p = pick(N + len(used) + 200, SEED)
     p = p[~p["id"].isin(used["id"])].head(N).reset_index(drop=True)
-    p["half"] = np.where(p.index < N // 2, "choose", "check")
+    p["half"] = "confirm" if confirm else np.where(p.index < N // 2, "choose", "check")
     (LOCAL / "photos").mkdir(parents=True, exist_ok=True)
     for r in p.itertuples():
         blur_faces(Image.open(r.path).convert("RGB"))[0].save(LOCAL / "photos" / f"{r.id}.jpg", quality=95)
@@ -51,7 +65,7 @@ def look() -> None:
         sheet = Image.new("RGB", (3 * w, 3 * (h + 14)), "white")
         for j, r in enumerate(p.iloc[s:s + 9].itertuples()):
             im = Image.open(LOCAL / "photos" / f"{r.id}.jpg")
-            im = im.crop((0, round(0.3 * im.height), im.width, im.height))  # upside-down photos were looked at again whole
+            im = im.crop((0, round(0.3 * im.height), im.width, im.height))  # upside-down photos are looked at again whole
             im.thumbnail((w - 6, h))
             sheet.paste(im, (j % 3 * w, j // 3 * (h + 14) + 14))
             ImageDraw.Draw(sheet).text((j % 3 * w + 4, j // 3 * (h + 14) + 1), f"#{r.Index}", fill="black")
@@ -80,29 +94,12 @@ def paint_colour(im: Image.Image, box: tuple) -> tuple[float, float]:
     return float(yellow.mean()), float((s < 0.18).mean())
 
 
-def read() -> None:
+def ask_siglip(ims: list, out: dict) -> None:
     import torch
     from transformers import AutoModel, AutoProcessor
 
-    from astrolabe.detect import Detector
     from astrolabe.pins import MODELS
 
-    df = labels()  # stops here if the photos aren't labelled
-    ims = [Image.open(LOCAL / "photos" / f"{i}.jpg").convert("RGB") for i in df["id"]]
-    out = {f"{r}_{c}": np.zeros(len(df)) for r in READERS for c in COLOURS}
-    det = Detector(["yellow road line", "white road line", "road", "kerb"])
-    any_line = Detector(["painted road line", "road", "kerb"])
-    for k, im in enumerate(ims):
-        for phrase, sure, *_ in det(im, 0.1):
-            for c in COLOURS:
-                if phrase.startswith(c):
-                    out[f"asked_{c}"][k] = max(out[f"asked_{c}"][k], sure)
-        for phrase, sure, *box in any_line(im, 0.1):
-            if phrase == "painted road line":
-                for c, share in zip(COLOURS, paint_colour(im, box)):
-                    out[f"measured_{c}"][k] = max(out[f"measured_{c}"][k], sure * share)
-    del det, any_line
-    torch.cuda.empty_cache()
     proc = AutoProcessor.from_pretrained(SIGLIP, revision=MODELS[SIGLIP])
     model = AutoModel.from_pretrained(SIGLIP, revision=MODELS[SIGLIP], dtype=torch.float16).to("cuda").eval()
     texts = [t for v in SAYS.values() for t in v]
@@ -115,6 +112,27 @@ def read() -> None:
             p = model(**x).logits_per_image[0].float().softmax(0).cpu().numpy()
         for c in COLOURS:
             out[f"siglip_{c}"][k] = p[kind == c].sum()
+
+
+def read(confirm: bool) -> None:
+    from astrolabe.detect import Detector
+
+    df = labels()  # stops here if the photos aren't labelled
+    ims = [Image.open(LOCAL / "photos" / f"{i}.jpg").convert("RGB") for i in df["id"]]
+    out = {f"{r}_{c}": np.zeros(len(df)) for r in (READERS if not confirm else ("asked",)) for c in COLOURS}
+    det = Detector(["yellow road line", "white road line", "road", "kerb"])
+    any_line = None if confirm else Detector(["painted road line", "road", "kerb"])
+    for k, im in enumerate(ims):
+        for phrase, sure, *_ in det(im, 0.1):
+            for c in COLOURS:
+                if phrase.startswith(c):
+                    out[f"asked_{c}"][k] = max(out[f"asked_{c}"][k], sure)
+        for phrase, sure, *box in any_line(im, 0.1) if any_line else ():
+            if phrase == "painted road line":
+                for c, share in zip(COLOURS, paint_colour(im, box)):
+                    out[f"measured_{c}"][k] = max(out[f"measured_{c}"][k], sure * share)
+    if not confirm:
+        ask_siglip(ims, out)
     df[["n", "id"]].assign(**{k: v.round(4) for k, v in out.items()}).to_csv(ANSWERS, index=False, lineterminator="\n")
 
 
@@ -131,8 +149,15 @@ def rates(d: pd.DataFrame, reader: str, cut: dict) -> dict:
     return out
 
 
-def score() -> None:
+def score(confirm: bool) -> None:
+    f = ROOT / "results" / "road_line_trial.json"
     df = labels().merge(pd.read_csv(ANSWERS, dtype={"id": str}), on=["n", "id"], validate="1:1")
+    if confirm:
+        out = json.loads(f.read_text(encoding="utf-8"))
+        out["confirm"] = CONFIRM | rates(df, CONFIRM["reader"], CONFIRM["certainty"])
+        f.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(out["confirm"], indent=2))
+        return
     a, b = df[df["half"] == "choose"], df[df["half"] == "check"]
     out = {"bar": {"right": BAR_RIGHT, "share_of_photos": BAR_SHARE}, "choose": {}}
     for r in READERS:
@@ -144,11 +169,15 @@ def score() -> None:
     best = max(READERS, key=lambda r: (out["choose"][r]["passes"], out["choose"][r]["share_of_photos"]))
     out["chosen"] = best
     out["check"] = rates(b, best, out["choose"][best]["certainty"])
-    (ROOT / "results" / "road_line_trial.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    f.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=2))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("step", choices=["look", "read", "score"])
-    {"look": look, "read": read, "score": score}[ap.parse_args().step]()
+    ap.add_argument("--confirm", action="store_true")
+    a = ap.parse_args()
+    if a.confirm:
+        confirm_files()
+    {"look": look, "read": read, "score": score}[a.step](a.confirm)

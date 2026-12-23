@@ -1,0 +1,125 @@
+{
+  "bar": {
+    "right": 0.8,
+    "share_of_photos": 0.15
+  },
+  "choose": {
+    "asked": {
+      "certainty": {
+        "yellow": 0.4374,
+        "white": 0.3745
+      },
+      "yellow": {
+        "photos_with_it": 15,
+        "said": 17,
+        "right": 0.8235294117647058,
+        "right_range": [
+          0.5897007098262422,
+          0.9380898628745102
+        ]
+      },
+      "white": {
+        "photos_with_it": 47,
+        "said": 32,
+        "right": 0.8125,
+        "right_range": [
+          0.6469050424507756,
+          0.9111057606383722
+        ]
+      },
+      "share_of_photos": 0.34,
+      "share_range": [
+        0.25461379497543,
+        0.43722454341689065
+      ],
+      "passes": true
+    },
+    "measured": {
+      "certainty": {
+        "yellow": 0.3798,
+        "white": 0.3497
+      },
+      "yellow": {
+        "photos_with_it": 15,
+        "said": 1,
+        "right": 1.0,
+        "right_range": [
+          0.20654329147389294,
+          1.0
+        ]
+      },
+      "white": {
+        "photos_with_it": 47,
+        "said": 16,
+        "right": 0.8125,
+        "right_range": [
+          0.5699064013154177,
+          0.9340852122641323
+        ]
+      },
+      "share_of_photos": 0.14,
+      "share_range": [
+        0.08526265754464904,
+        0.2213736038380724
+      ],
+      "passes": false
+    },
+    "siglip": {
+      "certainty": {
+        "yellow": 0.087,
+        "white": 0.0456
+      },
+      "yellow": {
+        "photos_with_it": 15,
+        "said": 3,
+        "right": 1.0,
+        "right_range": [
+          0.4384939195509822,
+          1.0
+        ]
+      },
+      "white": {
+        "photos_with_it": 47,
+        "said": 51,
+        "right": 0.803921568627451,
+        "right_range": [
+          0.6754165732550454,
+          0.8898477516370074
+        ]
+      },
+      "share_of_photos": 0.41,
+      "share_range": [
+        0.31867157095664655,
+        0.5079874943890338
+      ],
+      "passes": true
+    }
+  },
+  "chosen": "siglip",
+  "check": {
+    "yellow": {
+      "photos_with_it": 15,
+      "said": 12,
+      "right": 0.5,
+      "right_range": [
+        0.2537781703934222,
+        0.7462218296065778
+      ]
+    },
+    "white": {
+      "photos_with_it": 52,
+      "said": 55,
+      "right": 0.8181818181818182,
+      "right_range": [
+        0.6966928866143076,
+        0.898124385519693
+      ]
+    },
+    "share_of_photos": 0.45,
+    "share_range": [
+      0.3561437510640347,
+      0.5475557296835656
+    ],
+    "passes": false
+  }
+}
