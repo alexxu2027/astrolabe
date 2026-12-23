@@ -51,7 +51,7 @@ def look() -> None:
         sheet = Image.new("RGB", (3 * w, 3 * (h + 14)), "white")
         for j, r in enumerate(p.iloc[s:s + 9].itertuples()):
             im = Image.open(LOCAL / "photos" / f"{r.id}.jpg")
-            im = im.crop((0, round(0.3 * im.height), im.width, im.height))  # lines are never in the sky
+            im = im.crop((0, round(0.3 * im.height), im.width, im.height))  # upside-down photos were looked at again whole
             im.thumbnail((w - 6, h))
             sheet.paste(im, (j % 3 * w, j // 3 * (h + 14) + 14))
             ImageDraw.Draw(sheet).text((j % 3 * w + 4, j // 3 * (h + 14) + 1), f"#{r.Index}", fill="black")
