@@ -1,0 +1,32 @@
+# Settings for scripts/finetune_everyday.py: small trained corrections (LoRA) in the last blocks of an encoder.
+defaults:
+  - _self_
+  - override hydra/job_logging: stdout
+name: ft1
+start: siglip2_only       # a finished run of train_everyday.py on this encoder alone: its cells and its head are the start
+target: everyday          # the kind of val photo that is watched
+blocks: 12                # how many of the last blocks get corrections
+rank: 16
+scale: 1.0
+lora_drop: 0.1
+lr: 1.0e-4                # corrections
+head_lr: 1.0e-4           # the head is already trained
+weight_decay: 0.05
+batch: 16
+accumulate: 8             # 128 photos per step
+photos_per_pass: 24000    # one pass fits in a turn on the shared card
+passes: 10
+warmup: 0.05
+road_share: 0.25
+country_weight: 0.3
+soft_km: 100
+ema: 0.99
+val_photos: 2500
+workers: 3
+minutes: 38               # starts no new pass it can't finish in this time; exit code 3 if passes are left
+max_steps: null           # a short trial; nothing is saved
+seed: 0
+hydra:
+  run:
+    dir: .
+  output_subdir: null

@@ -427,6 +427,17 @@ A full outside review of the repo came first. What changed, and what was measure
 - **Next is Alex's choice.** Left in the plan: a model for everyday photos (needs its own plan), then the live demo.
 - Seen on the way: in 1 of these 400 photos the face finder blurred most of the road by mistake. About 1 in 20 is upside down.
 
+### Everyday-photo model (started 2026-12-24, Alex's go): unfinished, nothing scored on the tune halves yet
+
+Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `docs/data_yfcc.md`. Vision-language model: `docs/vlm_trial.md`.
+
+- **Power cut on 2026-12-24 at about 10:34.** All jobs stopped. The newest photo archives, the PE features and the saved everyday answers were checked and are readable; only the unfinished photo batch 016 was lost. Restarted at about 16:50.
+- **Track A, photos:** 16 of 26 batches were done at the restart. `scripts/fetch_yfcc.py fetch` carries on with the first unfinished batch; `check` runs after it.
+- **Track B, our own model:** `M:/astrolabe/runs/everyday/embed_loop.sh` makes features for each batch as it arrives. A settings search on `val` (`scripts/sweep_everyday.py`, log `sweep_e1.log`) is queued. The numbers in it come from the batches that had features when it ran, so the final choice needs all 26. No version has been chosen.
+- **Track C, vision-language model:** `scripts/ask_vlm.py` is finishing the practice photos (`everyday_b`, then the `clues` question on `everyday_a`), then asks about the tune halves. Asking isn't scoring: settings must be fixed from practice photos in `results/vlm_settings_C1.json` before `scripts/worth_vlm.py --try 1`. bitsandbytes 0.51.0 is installed here but not listed in `pyproject.toml` yet.
+- **Restarting:** every job skips what is finished. Run graphics card jobs through `scripts/gpu.py`; tickets left by dead jobs clear themselves.
+- **Blur check:** `ask_vlm.py` now opens photos through `everyday.open_photo`. `fetch_yfcc.py` is on the test's exempt list: it blurs before saving, and only fingerprints test photos to leave out near-copies.
+
 ### 4d groundwork: what we may use to find objects (checked 2026-12-22)
 
 - **Mapillary Vistas 2.0 has no bollard class.** It does have utility poles, poles, guard rails, street lights and about 24 lane-marking types (class list as published in MMSegmentation).
