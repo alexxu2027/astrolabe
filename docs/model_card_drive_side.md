@@ -8,6 +8,8 @@ Says whether traffic in a street photo keeps left or right. Built for Astrolabe 
 
 **More training photos:** a second model with about three times the photos and the same number of steps scored 80.3% against 80.1%, a difference well within chance (`docs/experiments.md`).
 
+**For a live photo** the five models are averaged: 82% right (78 to 86%) on 2,678 photos from map areas no model saw; four of the five had seen the country, as with a real upload, so don't compare it with the scores for unseen countries (`results/drive_side_live.json`).
+
 ## Results on 20,957 photos from the ten unseen countries
 
 Accuracy is averaged over countries, then over the two sides, so guessing scores 50%.

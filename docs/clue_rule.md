@@ -28,9 +28,14 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 | Date | Clue | Version | Road gain (range) | Everyday gain (range) | Kept? |
 |---|---|---|---|---|---|
 | 2026-12-23 | drive_side | 1: five models, each skipping a fifth of countries | +0.069 (+0.035 to +0.103) | +0.002 (-0.001 to +0.005) | yes |
+| 2026-12-24 | poles | 1: five models, each skipping a fifth of photographers | -0.000 (-0.000 to +0.000) | +0.000 (-0.000 to +0.000) | no |
 
 **What the driving-side clue changed on the test halves** (`results/fusion_comparison.md` against `results/without_drive_side/`): right country on road photos 62.4% to 63.8%, typical miss 114 to 109 km, x blind 1,248 to 1,338. Everyday photos: right country 68.6% both ways, x blind 1,421 to 1,424.
 
-**Switched on 2026-12-23** (Alex's go). It is now one of the sources in the published map, confidence and page. The published scores keep using, for each photo, the model that never trained on its country. A live photo has no known country, so it will get the average of the five models; that average has not been scored.
+**Switched on 2026-12-23** (Alex's go). It is now one of the sources in the published map, confidence and page. The published scores keep using, for each photo, the model that never trained on its country. A live photo has no known country, so it will get the average of the five models. That average was scored on 2026-12-24: 82% right (78 to 86%) on 2,678 photos from map areas no model saw; four of the five had seen the country, as with a real upload, so don't compare it with the scores for unseen countries (`results/drive_side_live.json`).
 
 **Photographers:** 965 of the 1,000 road test photos are by people whose other photos are in our training set. The gain is +0.056 on those and +0.423 on the other 35. That is no sign that the clue works by recognising photographers, but 35 photos are too few to measure it well.
+
+**Poles passed their control and still added nothing (2026-12-24).** On training photos by photographers they never saw, the pole models gave the true country about 73% more probability than the off-pole controls (0.55 as a log, range 0.45 to 0.65; bar 0.10). Without the busiest photographer it is 0.60. But when the fusion fitted its weights on the tune halves, it gave poles a weight of 0 on road photos and 0.06 on everyday ones, so the map hardly changed. The clue is left out.
+
+Checked afterwards, on the tune halves only, that this wasn't a mistake in the wiring: on road photos with a pole from a country the models can name, the answers are as good as in training (1.01 against 1.01, as a log). Two things limit the clue. Only 232 of the 1,000 road tune photos have a usable pole, and 97 of those are from countries the models can't name. The likely reason for the weight of 0 is that the whole-photo models already use what the poles show; that is an inference, not something measured. On everyday photos the answers were no better than knowing nothing, but only 46 had a pole. No second version was tried.

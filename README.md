@@ -7,7 +7,7 @@ Astrolabe guesses where a street-level photo was taken, and it shows its reasoni
 Most geolocation systems give you a pin and nothing else. Astrolabe builds its answer in steps you can inspect:
 
 1. **An image model** draws a first probability map of where the photo could be.
-2. **Clue readers** look for concrete evidence. In use today: text on signs and which side of the road cars drive on. Utility poles and road-line colours are being tried.
+2. **Clue readers** look for concrete evidence. In use today: text on signs and which side of the road cars drive on. Utility poles were tried and left out, as they added nothing; road-line colours are next.
 3. **A fusion step** combines the map and the clues on a hexagon grid. Each clue's push toward or away from a place is an exact number, so the explanation always matches the map.
 4. **Refinement** (later) matches the photo against street-level imagery for one city to narrow it down to a street.
 
@@ -21,7 +21,7 @@ Phases 0 to 3 are done (fusion of all models with a road-photo switch, text clue
 | 1 | Compare the open image models (GeoCLIP, PLONK, StreetCLIP, OSV-5M baseline) | done: PLONK best, GeoScore 3,525, 56% right country, median miss 158 km |
 | 2 | Hexagon map and a static heatmap page | done: PLONK map puts 326x more probability on the true hexagon than an even spread ([results/maps_comparison.md](results/maps_comparison.md), `site/index.html`) |
 | 3 | A second test set of everyday photos (Im2GPS3k); text clues (OCR, script, language) and fusion with per-clue explanations | done: on everyday photos PLONK's Flickr checkpoint leads (median miss 168 km), road-trained models fall behind ([results/comparison_im2gps3k.md](results/comparison_im2gps3k.md)); fusing all models into one map, with a road-photo switch that blends two weight recipes, scores 1,248x blind on road photos and 1,421x on everyday photos (best single model 407x and 1,010x; 1,338x and 1,424x since the driving-side clue of Phase 4 joined) ([results/fusion_comparison.md](results/fusion_comparison.md)); text clues from OCR built but rarely fire; the page (`site/index.html`) shows the combined map with a plain-English "why" per photo |
-| 4 | Train our own clue models in PyTorch (driving side, bollards, poles, signs, road lines), checked for honesty; then vision-language-model clues | in progress: a driving-side model is trained and gets 80% right in countries it never saw (guessing gets 50%; [model card](docs/model_card_drive_side.md)); it is part of the combined map, where it raises the right country on road photos from 62.4% to 63.8% and changes nothing on everyday ones ([clue rule](docs/clue_rule.md)); next: utility poles ([plan](docs/plan_poles.md)), then road lines ([plan](docs/plan_road_lines.md)) |
+| 4 | Train our own clue models in PyTorch (driving side, bollards, poles, signs, road lines), checked for honesty; then vision-language-model clues | in progress: a driving-side model is trained and gets 80% right in countries it never saw (guessing gets 50%; [model card](docs/model_card_drive_side.md)); it is part of the combined map, where it raises the right country on road photos from 62.4% to 63.8% and changes nothing on everyday ones ([clue rule](docs/clue_rule.md)); utility-pole models beat their controls but added nothing to the map, so they are left out; next: road lines ([plan](docs/plan_road_lines.md)) |
 | 5 | Live demo with uploads and privacy safeguards (FastAPI, Docker, ONNX) | planned |
 | 6 | Street-level refinement for New York | |
 

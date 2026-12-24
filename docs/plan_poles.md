@@ -2,6 +2,8 @@
 
 Written 2026-12-23, before any pole model is trained or scored. **Alex approved the plan and the rule change on 2026-12-23.** The details below were fixed the same day, before any model was trained.
 
+**Outcome, 2026-12-24: step 4 passed, step 5 failed, so the clue is not used.** The models do read poles, but the combined map gains nothing from them. Numbers in `docs/clue_rule.md`.
+
 ## The idea
 
 Pole material, crossarms, insulators and base paint differ between countries. The detector finds poles well enough (`docs/experiments.md`: 86% of boxes right, a pole in about a quarter of road photos). A small network then looks at the cut-out alone and says which countries it fits. Its answer becomes a map clue, only for photos with a pole.

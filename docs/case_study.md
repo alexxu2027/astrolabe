@@ -1,6 +1,6 @@
 # Case study: a photo locator that shows its reasons
 
-**Draft, 2026-12-23.** The final numbers come from test sets that are still sealed. Utility poles and road lines are not decided yet.
+**Draft, 2026-12-24.** The final numbers come from test sets that are still sealed. Road lines are not decided yet.
 
 ## The problem
 
@@ -53,6 +53,7 @@ It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB grap
 
 ## What didn't work
 
+- **Utility poles.** Networks trained on cut-outs of poles do read them: they gave the true country about 73% more probability than the same networks trained on the space beside the pole. But the combined map gained nothing, probably because the whole-photo models already use what the poles show. I left the clue out.
 - **Three times the training photos** added 0.1 points, which is nothing, at the same number of training steps.
 - **Reading soil and distance to the sea** did no better than always giving the same answer.
 - **A ready-made detector for bollards and signs.** Bollards are too rare in road photos, and signs were found in only 9% of them.
