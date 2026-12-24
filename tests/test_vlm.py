@@ -2,7 +2,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from astrolabe.borders import COUNTRIES
 from astrolabe.vlm import OTHER_NAMES, Tree, answer_map, country_probs, fit_inside, names, parse_place
+
+needs_borders = pytest.mark.skipif(not COUNTRIES.exists(), reason="run scripts/build_borders.py first")
 
 
 def test_tree_only_asks_where_names_split():
@@ -28,6 +31,7 @@ def test_same_tokens_twice_is_an_error():
         Tree([[1, 9], [1, 9]])
 
 
+@needs_borders
 def test_no_name_belongs_to_two_countries():
     from astrolabe.borders import Borders
     codes = sorted(Borders().cells(3))
@@ -59,6 +63,7 @@ def test_taking_away_the_blank_answer():
     assert np.allclose(country_probs(logp, blank, minus_blank=1.0), [0.2, 0.8])
 
 
+@needs_borders
 def test_answer_map_adds_up_and_follows_the_places_drawn():
     from astrolabe.borders import Borders
     from astrolabe.hexmap import Base
