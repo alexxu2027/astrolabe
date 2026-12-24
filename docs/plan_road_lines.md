@@ -46,3 +46,16 @@ So:
 The same as for the ready-made readers, on the 400 labelled photos: when it names a colour, right at least 80% of the time for yellow and for white, and right answers in at least 15% of photos. The 400 have now been used for two tries, so their score is a check, not proof. The proof is the clue rule on the test half.
 
 One weakness: point 3 uses the 400 labels to correct the table, so they are not fully independent of the model. If more than a few entries change that way, 200 new photos get labelled for the final check.
+
+## First: is it worth building? (2026-12-24, written before looking at any of these photos)
+
+Poles were read well and still added nothing to the map, so this question now comes before any training. Alex said go.
+
+- **What:** the line colour in 400 random road photos from the *tune* half, labelled by eye (by Claude, without seeing the country), stands in for a very good reader. `scripts/road_line_worth.py` works out how much the map would gain from it. The test half and the sealed sets are not touched.
+- **The clue:** how often each group of countries shows yellow comes from the 400 earlier labelled photos, not from these. The clue's weight is fitted without the photo's photographer.
+- **The bar, for centre lines, averaged over all 400 photos, those without a line included:**
+  - gain of 0.04 or more, with the 95% range above zero: build the reader. That is twice what the clue rule asks, because a trained reader will make more mistakes than these labels.
+  - gain under 0.02: stop, and drop the clue.
+  - anything else: Alex decides.
+- **A check on the method:** the same shortcut is run on driving side, where the real gain is known. If the two are far apart, the result doesn't count.
+- **Reported, not deciding:** centre and edge lines together.
