@@ -1,6 +1,6 @@
 # Plan: our own road-line reader
 
-Written 2026-12-23. Alex said yes to building it, after poles. **The colour table is built; no model is.** The ready-made readers missed the bar twice on yellow (`docs/experiments.md`).
+Written 2026-12-23. Alex said yes to building it, after poles. **Stopped on 2026-12-24, before any training: even labels made by eye add nothing to the map (see the end).** The colour table is built; no model is. The ready-made readers missed the bar twice on yellow (`docs/experiments.md`).
 
 ## The idea
 
@@ -59,3 +59,8 @@ Poles were read well and still added nothing to the map, so this question now co
   - anything else: Alex decides.
 - **A check on the method:** the same shortcut is run on driving side, where the real gain is known. If the two are far apart, the result doesn't count.
 - **Reported, not deciding:** centre and edge lines together.
+
+**Result, 2026-12-24: stop.** With the colours read by eye, the map gains 0.0005 on average (range -0.010 to +0.010), so even the top of the range is under the 0.02 needed. 164 of the 400 photos showed a clear centre line, 27 of them yellow. On those 164 the gain is 0.001. Centre and edge lines together give 0.003 (-0.009 to +0.016). Numbers in `results/road_line_worth.json`.
+
+- **The method holds up.** On driving side the shortcut gives 0.088 where the real fusion gives 0.071 on the same tune photos, so it leans towards being generous.
+- **What it doesn't rule out:** a table with exact colours per country, or line *patterns* (dashes, double lines, both colours together). This tested yellow against white, with the table we have. The labels were made by Claude, not a person.

@@ -1,6 +1,6 @@
 # Case study: a photo locator that shows its reasons
 
-**Draft, 2026-12-24.** The final numbers come from test sets that are still sealed. Road lines are not decided yet.
+**Draft, 2026-12-24.** The final numbers come from test sets that are still sealed.
 
 ## The problem
 
@@ -57,7 +57,7 @@ It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB grap
 - **Three times the training photos** added 0.1 points, which is nothing, at the same number of training steps.
 - **Reading soil and distance to the sea** did no better than always giving the same answer.
 - **A ready-made detector for bollards and signs.** Bollards are too rare in road photos, and signs were found in only 9% of them.
-- **Ready-made readers for road-line colour** missed the bar twice. The second try got yellow right 12 times out of 16, just under the 80% required. I did not try a third setting.
+- **Ready-made readers for road-line colour** missed the bar twice. The second try got yellow right 12 times out of 16, just under the 80% required. I did not try a third setting. Before training my own reader, I checked whether it could pay off: with the colours in 400 photos read by eye, the map gained nothing. So I didn't build it.
 - **Text on signs** is read, but it rarely helps on these photos.
 
 ## Privacy
@@ -68,7 +68,7 @@ Faces are blurred before any model sees a photo, and all results were redone tha
 
 - Six in ten road answers come with "not sure", and those are right 47% of the time.
 - The road photos all come from one source, Mapillary.
-- Labels for the object and road-line trials were made by an AI assistant, Claude, not by a person. Claude also wrote much of the code and ran the experiments, under my direction.
+- Labels for the object trial and the road-line checks were made by an AI assistant, Claude, not by a person. Claude also wrote much of the code and ran the experiments, under my direction.
 - StreetCLIP's licence doesn't allow commercial use.
 
 ## Tools
