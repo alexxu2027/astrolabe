@@ -1,0 +1,44 @@
+{
+  "pole": {
+    "temperature": 1.4335965382177678,
+    "log_ratio": 1.0088824836048564,
+    "right_first": 0.13525521802025212,
+    "right_in_five": 0.29706550940276916
+  },
+  "beside": {
+    "temperature": 2.558919480569136,
+    "log_ratio": 0.4634421119782041,
+    "right_first": 0.02851828890266584,
+    "right_in_five": 0.10560033064682786
+  },
+  "lead": {
+    "gain": 0.5454403716266524,
+    "low": 0.453071335274603,
+    "high": 0.645879709543404,
+    "photos": 9678,
+    "countries": 127,
+    "photographers": 2032,
+    "tries": 1
+  },
+  "lead_without_busiest_photographer": {
+    "gain": 0.6021927500953012,
+    "low": 0.5013864718150979,
+    "high": 0.7093029123401898,
+    "photos": 8191,
+    "countries": 126,
+    "photographers": 2031,
+    "tries": 1
+  },
+  "pole_alone": {
+    "gain": 1.0088824836048564,
+    "low": 0.8855884841835906,
+    "high": 1.1378835992228769,
+    "photos": 9678,
+    "countries": 127,
+    "photographers": 2032,
+    "tries": 1
+  },
+  "busiest_photographer_share": 0.15364744781979744,
+  "countries_it_can_name": 127,
+  "passes": true
+}
