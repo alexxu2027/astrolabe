@@ -1,0 +1,47 @@
+# Plan: our own model for everyday photos
+
+Written 2026-12-24, before any photo was downloaded or any model scored. Alex chose this direction, said to begin and to use agents, and asked for care against overfitting and for proper backtests.
+
+## Where we stand
+
+On everyday photos the combined map names the right country 68.6% of the time, with a typical miss of 120 km. None of the clues we trained helps there. Road clues taught two lessons: check cheaply whether something *can* help before training, and expect the big models to know already what is plain to see.
+
+So a new source has to know something the others don't: a newer image encoder, other training photos, or real reasoning about the scene.
+
+## Three tracks
+
+**A. Photos.** From YFCC100M (Flickr, 2004 to 2014, open archive on AWS).
+
+- Only photos whose own licence is CC BY, CC BY-SA or public domain. The photographer, licence and link are kept for credit.
+- A real position (Flickr accuracy 14 or better), and at most 5 photos per photographer in one hexagon, 50 in total. Countries capped so that no country is more than about 5%.
+- Nobody whose photos are in Im2GPS3k, in either half. Near-copies of any test photo are removed as well.
+- Faces are blurred before a photo is saved for training. No unblurred copy is kept.
+- Split by photographer, once, by a fixed hash: 90% train, 5% `val` (for choices), 5% `dev` (looked at rarely, for the honest number).
+
+**B. A model of our own.** In this order, stopping when a step doesn't pay:
+
+1. Frozen features from a recent open encoder, with a simple head and with nearest neighbours in a gallery of training photos. Everyday and road training photos both count.
+2. Fine-tuning the best encoder that fits an 8 GB card, only if step 1 shows promise.
+
+**C. An open vision-language model that runs here**, asked where a photo was taken. No paid service, and no photo leaves this PC.
+
+## How we keep it honest
+
+- **Traps.** GeoCLIP and PLONK's Flickr model learned from this same archive. On `val` and `dev` they would look far too good, so those sets judge only *our* model against itself. Whether it helps the combined map is measured on the tune halves, never on `dev`.
+- **Choices** (encoder, settings, number of passes, temperature) are made on `val`, not on the tune halves.
+- **The cheap check:** `astrolabe.worth` adds a new source to today's map on the *tune* halves, with weights fitted without the photo's photographer. It refuses any other photo. Every version scored there is listed below, passes or not.
+- **The test halves** are used once per source that passes, under `docs/clue_rule.md`. The sealed sets stay shut.
+- **Backtest over time:** the model learns from photos up to 2014. Its score is also reported by year of the photo and on photographers it never saw, to show whether it holds up on newer pictures. The sealed phone photos, all from 2024 or later, are the final word.
+- **A warning about size:** the everyday tune half has 1,499 photos but only 99 photographers. Its ranges are wide, and a small gain there means little.
+
+## The bars, fixed now
+
+1. **Cheap check, tune halves:** on the kind of photo it is meant for, a gain of at least 0.04 with the 95% range above zero, and on the other kind a low end no worse than -0.01. Sources in tracks B and C are meant for everyday photos. A source that also gains on road photos gets that reported, but it doesn't decide.
+2. **Between versions:** the one that is best on `val` goes to the cheap check. At most three versions per track go there, and the range widens with each, as in the clue rule.
+3. **Test halves, once:** the clue rule as it stands, with everyday photos as the target: gain at least 0.02, range above zero, and road photos not hurt by more than 0.01.
+4. **Overfitting:** if the model does more than 10 points better in naming the country on training photos than on `val`, it is retrained with stronger limits before it goes further.
+
+## Versions scored on the tune halves
+
+| Date | Track | Version | Everyday gain (range) | Road gain (range) | Goes on? |
+|---|---|---|---|---|---|
