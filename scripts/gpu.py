@@ -1,4 +1,4 @@
-"""Run a command when the graphics card is free: one job at a time, whoever starts it.
+"""Run a command when the graphics card is free: one job at a time, first come, first served.
 
 Waits for its turn, then until the card and the computer have enough free memory, so a game or
 another program comes first. If the command dies, the next one gets its turn by itself.
@@ -8,6 +8,7 @@ Usage: uv run python scripts/gpu.py [--card 6.0] [--ram 8] -- python scripts/som
 
 import argparse
 import ctypes
+import os
 import subprocess
 import sys
 import time
@@ -15,6 +16,7 @@ import time
 from astrolabe.trainset import BIG
 
 LOCK = BIG / "gpu.lock"
+QUEUE = BIG / "gpu_queue"  # a ticket per waiting job, named by the time it joined
 
 
 def card_free() -> float:
@@ -32,6 +34,21 @@ def ram_free() -> float:
     return s.b / 2**30
 
 
+def first(ticket) -> bool:
+    """Whether no living job joined the queue earlier. Windows won't delete a file its owner has open, so a ticket
+    that can be deleted belongs to a job that died."""
+    for other in sorted(QUEUE.glob("*.ticket")):
+        if other.name >= ticket.name:
+            return True
+        try:
+            other.unlink()
+        except FileNotFoundError:
+            pass
+        except PermissionError:
+            return False
+    return True
+
+
 def main() -> int:
     import msvcrt
 
@@ -43,15 +60,21 @@ def main() -> int:
     command = a.command[1:] if a.command[:1] == ["--"] else a.command
     if command[0] == "python":
         command[0] = sys.executable
+    QUEUE.mkdir(exist_ok=True)
+    ticket = QUEUE / f"{time.time_ns():020d}_{os.getpid()}.ticket"
     with open(LOCK, "a+") as f:
-        t = time.time()
+        t, mine = time.time(), open(ticket, "w")  # kept open while waiting: that is what shows this job is alive
         while True:
             try:
+                if not first(ticket):
+                    raise OSError
                 f.seek(0)
                 msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
                 break
             except OSError:
                 time.sleep(5)
+        mine.close()
+        ticket.unlink(missing_ok=True)
         while card_free() < a.card or ram_free() < a.ram:
             time.sleep(20)
         print(f"[gpu] started after {time.time() - t:.0f} s", flush=True)
