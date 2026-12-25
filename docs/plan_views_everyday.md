@@ -31,4 +31,15 @@ If it fails, it is dropped, and no third version is tried on these photos.
 
 ## Result
 
-Not run yet.
+Scored once, on the test halves, on 2026-12-25 (`results/views_everyday.json`). **It passes.** The check beforehand rebuilt the saved scores to within 0.000004.
+
+| Change in the average log score | Everyday photos (1,498) | Road photos (1,000) |
+|---|---|---|
+| Against the fair comparison | +0.131 (+0.091 to +0.172) | -0.0004 (-0.007 to +0.009) |
+| Against today | +0.161 (+0.105 to +0.205) | +0.0004 (-0.006 to +0.008) |
+
+- **Everyday photos:** the true place gets about 14% more probability than with the middle square and the same number of draws, and about 17% more than today. More draws alone gave +0.030, with a range that touches zero, so the gain comes from seeing the sides.
+- **Road photos:** no harm larger than 0.01, which was the bar. That is because only 15 of them change. It does not show that the whole photo is safe for road photos in general.
+- **What this doesn't say:** how many more countries it gets right, or whether the certainty is still honest for the switched photos. Neither was measured here.
+
+Nothing is switched on. That is Alex's call.

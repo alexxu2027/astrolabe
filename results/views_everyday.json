@@ -1,0 +1,75 @@
+{
+  "changed": {
+    "im2gps3k": 1228,
+    "osv5m": 15
+  },
+  "osv5m": {
+    "log_score": {
+      "log_score": -3.42641273954004,
+      "whole": -3.426021933874661,
+      "middle": -3.4256638744436914
+    },
+    "whole against middle": {
+      "gain": -0.00035805943096939297,
+      "low": -0.007180280327442854,
+      "high": 0.009147847603120542,
+      "photos": 1000,
+      "countries": 182,
+      "photographers": 383,
+      "tries": 2
+    },
+    "whole against today": {
+      "gain": 0.00039080566537924176,
+      "low": -0.006017577500005698,
+      "high": 0.007722090176957373,
+      "photos": 1000,
+      "countries": 182,
+      "photographers": 383,
+      "tries": 2
+    },
+    "more draws alone": {
+      "gain": 0.0007488650963486352,
+      "low": -0.006428761776260264,
+      "high": 0.008947971872982767,
+      "photos": 1000,
+      "countries": 182,
+      "photographers": 383,
+      "tries": 2
+    }
+  },
+  "im2gps3k": {
+    "log_score": {
+      "log_score": -3.363803560131425,
+      "whole": -3.2030977969477776,
+      "middle": -3.334277055954431
+    },
+    "whole against middle": {
+      "gain": 0.13117925900665328,
+      "low": 0.09137310129748939,
+      "high": 0.17227317142762158,
+      "photos": 1498,
+      "countries": 85,
+      "photographers": 99,
+      "tries": 2
+    },
+    "whole against today": {
+      "gain": 0.16070576318364743,
+      "low": 0.1053355287015589,
+      "high": 0.204855831685408,
+      "photos": 1498,
+      "countries": 85,
+      "photographers": 99,
+      "tries": 2
+    },
+    "more draws alone": {
+      "gain": 0.02952650417699415,
+      "low": -0.004536320080890564,
+      "high": 0.05422770866777973,
+      "photos": 1498,
+      "countries": 85,
+      "photographers": 99,
+      "tries": 2
+    }
+  },
+  "passes": true
+}
