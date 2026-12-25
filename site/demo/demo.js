@@ -28,7 +28,7 @@
     if (busy || !file) return;
     busy = true; $("file").disabled = true; $("again").hidden = true; $("list").textContent = ""; $("photo").hidden = true;
     $("pick").hidden = true; $("hint").textContent = "Blurring faces and asking six models"; cancelAnimationFrame(frame); rest();
-    const t0 = performance.now(); say(BUSY, "This usually takes about 10 seconds.");
+    const t0 = performance.now(); say(BUSY, "This usually takes 10 to 30 seconds.");
     turn = setInterval(() => { $("note").textContent = `${Math.round((performance.now() - t0) / 1000)} s`; }, 1000);
     try {
       let copy; try { copy = await shrink(file); } catch (e) { throw new Error("This browser can't open that file. A JPEG, PNG or WebP photo works best."); }

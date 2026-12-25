@@ -45,3 +45,16 @@ So a new source has to know something the others don't: a newer image encoder, o
 
 | Date | Track | Version | Everyday gain (range) | Road gain (range) | Goes on? |
 |---|---|---|---|---|---|
+| 2026-12-25 | B | 1: PE features, head only (`conf/everyday.yaml`, `results/everyday_worth_B1.json`) | **+0.411 (+0.218 to +0.642)** | +0.129 (+0.057 to +0.193) | yes |
+
+**Track B, version 1 (2026-12-25).** Chosen on `val` from 37 settings on all 250,000 photos. On `dev`, scored once, it names the right country 61.5% of the time (61.3% on `val`, 63.5% on training photos), so it is not learning by heart. Compared with the map that already reads everyday photos whole, it gives the true place about 51% more probability on everyday photos.
+
+Checked afterwards because the gain is so large:
+
+- None of the 198 Im2GPS3k photographers is among the training photographers. The same check finds most people it should find, so it works.
+- It is not a few photos: 73% of photos and 80% of photographers gain, the median photo gains 0.31, and without the best 5% of photos the average is still 0.25.
+- It is not lookalikes: the gain is largest (about 0.55) on the photos least like anything in training, and smallest (0.25) on the most alike.
+- **On road photos the gain leans on known photographers:** +0.166 on the 806 photos by people whose other photos it trained on, -0.029 on the other 194. No gain on roads should be claimed from this.
+- Not ruled out: PE itself learned from a very large set of web photos, which may include some of these. That holds for the other image models too.
+
+The test halves have not been touched with it.
