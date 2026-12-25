@@ -376,6 +376,9 @@ class FusionModel:
 
     Holds the sources in order, each source's map settings, the two weight
     recipes, and the road-photo switch. weights_for(g) gives one photo's weights.
+
+    Clearly everyday photos (g below whole["below"]) are read as three squares instead of the middle one
+    (views.py) and have recipes of their own: reads_whole(g) says so, and the caller must give the matching maps.
     """
 
     def __init__(self, d: dict):
@@ -386,6 +389,7 @@ class FusionModel:
         self.gate = Gate.from_json(d["gate"])
         self.switch: str = d["switch"]
         self.gate_input = d["gate_input"]
+        self.whole: dict | None = d.get("whole")
 
     @classmethod
     def load(cls, path) -> FusionModel:
@@ -399,5 +403,10 @@ class FusionModel:
         x = np.asarray(feature, float)
         return self.gate.prob(x.reshape(-1, 1) if self.switch == "zero-shot" else x)
 
+    def reads_whole(self, g: float) -> bool:
+        return self.whole is not None and float(g) < self.whole["below"]
+
     def weights_for(self, g: float) -> np.ndarray:
+        if self.reads_whole(g):
+            return blend(np.array([self.whole["recipes"]["road"], self.whole["recipes"]["everyday"]]), float(g))
         return blend(self.recipes, float(g))

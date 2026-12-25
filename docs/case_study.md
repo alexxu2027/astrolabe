@@ -15,7 +15,7 @@ It had to work on two kinds of photo: pictures from cars on ordinary roads, and 
 1. Five open models each give their view: four as a map on a grid of hexagons about 12,400 km² in size, one as a list of countries.
 2. Clue readers add evidence. The one that has earned its place is a network I trained to tell which side of the road people drive on.
 3. A weighted sum of the logs of these maps gives one map. Because it is a sum, each source's push is an exact number, not a story made up afterwards.
-4. A switch judges how road-like the photo is and blends two sets of weights.
+4. A switch judges how road-like the photo is and blends two sets of weights. A clearly everyday photo is also read whole, as three squares; any other photo is cut to its middle square.
 5. A fitted curve turns the map's confidence into an honest percentage. Under 70% it says "not sure".
 
 ## Results so far
@@ -24,13 +24,13 @@ Scored on photographers that no setting was chosen on: 1,000 road photos and abo
 
 | | Road: best single model | Road: combined | Everyday: best single model | Everyday: combined |
 |---|---|---|---|---|
-| Right country | 54.8% | **63.8%** | 65.1% | **68.6%** |
-| Typical miss | 152 km | **109 km** | 172 km | **120 km** |
-| Probability on the true hexagon, against an even spread | 407x | **1,338x** | 1,010x | **1,424x** |
+| Right country | 54.8% | **63.7%** | 65.1% | **70.8%** |
+| Typical miss | 152 km | **109 km** | 172 km | **106 km** |
+| Probability on the true hexagon, against an even spread | 407x | **1,338x** | 1,010x | **1,673x** |
 
 "Best single model" is the one that puts the most probability on the true place: PLONK on roads, GeoCLIP on everyday photos.
 
-When it says "confident", it is right 95% of the time on road photos (92 to 98%) and 99% on everyday ones (96 to 100%). It says so for 19% and 37% of photos.
+When it says "confident", it is right 96% of the time on road photos (92 to 99%) and 99% on everyday ones (95 to 100%). It says so for 19% and 38% of photos.
 
 ## The model I trained
 
@@ -39,7 +39,7 @@ When it says "confident", it is right 95% of the time on road photos (92 to 98%)
 - Half the training photos are mirrored and their label swapped, so a country's look says nothing about the answer. Leaving this out cost 2.7 points.
 - Five models each skip a fifth of all countries. Every photo is judged by the model that never saw its country.
 
-It is right 77% of the time over 197 countries it hadn't seen, where guessing gets 50%, and 99% of the time on the quarter it is surest about. In the combined map it raises the right country on road photos from 62.4% to 63.8% and changes nothing on everyday ones.
+It is right 77% of the time over 197 countries it hadn't seen, where guessing gets 50%, and 99% of the time on the quarter it is surest about. In the combined map it raises the right country on road photos from 62.3% to 63.7% and changes nothing on everyday ones.
 
 It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB graphics card.
 
@@ -55,7 +55,7 @@ It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB grap
 
 **Checking the explanation, not only the answer.** For the replay I hid one square of a photo at a time, in 180 places, and ran everything again. My first rule put brackets on patches of plain sky. The reason was that hiding *any* square in the middle cost 23 to 59 points of certainty, and no spot reliably cost more than another. So the replay marks nothing and says so.
 
-The same test showed something useful. Hiding the sides changed almost nothing, because every image model cuts the photo to its middle square. I then [tested looking at the whole photo](plan_views.md), with the pass mark written first. It clearly helped on everyday photos, but on road photos the test could not rule out harm, so it did not pass. A [second version](plan_views_everyday.md) uses the whole photo only when a photo is clearly not a road photo. Scored once on the test photos, it passed: everyday photos gave the true place about 14% more probability than the middle square did (range 10% to 19%), and road photos barely changed, because only 15 of the 1,000 are affected. It is not switched on yet, so no other number on this page includes it.
+The same test showed something useful. Hiding the sides changed almost nothing, because every image model cuts the photo to its middle square. I then [tested looking at the whole photo](plan_views.md), with the pass mark written first. It clearly helped on everyday photos, but on road photos the test could not rule out harm, so it did not pass. A [second version](plan_views_everyday.md) uses the whole photo only when a photo is clearly not a road photo. Scored once on the test photos, it passed: everyday photos gave the true place about 14% more probability than the middle square did (range 10% to 19%), and road photos barely changed, because only 15 of the 1,000 are affected. It is switched on, and raised the right country on everyday photos from 68.6% to 70.8%. Those photos take about three times as long.
 
 ## What didn't work
 

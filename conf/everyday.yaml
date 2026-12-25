@@ -5,24 +5,24 @@ defaults:
   - override hydra/job_logging: stdout
 name: v1
 target: everyday          # the kind of val photo that settings are chosen for: everyday or road
-encoders: [siglip2, pe]
+encoders: [pe]
 layers: [0, 1]            # 0 summary vector, 1 mean patch, 2 mean patch three quarters of the way up
-road_share: 0.25          # share of each batch that is road photos; null: as many as there are
+road_share: 0.1           # share of each batch that is road photos; null: as many as there are
 
 # map cells
-most: 300                 # a cell with more training photos than this is divided
-least: 30                 # smaller pieces are joined with their neighbours
+most: 50                  # a cell with more training photos than this is divided
+least: 5                  # smaller pieces are joined with their neighbours
 smooth: 1.0               # photos' worth of even spread inside a cell
-soft_km: 100              # a photo also counts a little for cells this far away; 0: not at all
+soft_km: 25               # a photo also counts a little for cells this far away; 0: not at all
 
 # head
 hidden: 1024              # 0: a plain linear layer
 drop: 0.4
 country_weight: 0.3
-mixup: 0                  # above 0: blend pairs of photos (0.2 is mild, 1 is strong)
+mixup: 0.3                # above 0: blend pairs of photos (0.2 is mild, 1 is strong)
 epochs: 12
 batch: 1024
-lr: 1.0e-3
+lr: 3.0e-4
 weight_decay: 0.05
 warmup: 0.05
 ema: 0.999

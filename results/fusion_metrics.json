@@ -46,40 +46,40 @@
   },
   "weights": {
     "one system": {
-      "plonk": 0.29779883781315175,
-      "plonk_yfcc": 0.321902785035961,
-      "osv5m_baseline": 0.2610734894852046,
-      "geoclip": 0.2930873323286361,
-      "streetclip": 0.44954260112974304,
+      "plonk": 0.2977988347058698,
+      "plonk_yfcc": 0.32190273974235784,
+      "osv5m_baseline": 0.26107347120534213,
+      "geoclip": 0.2930873533010648,
+      "streetclip": 0.4495426391844963,
       "script": 0.0,
       "language": 0.0,
       "web_phone": 0.0,
       "place": 0.0,
-      "drive_side": 1.0779104484792725
+      "drive_side": 1.0779102029364729
     },
     "tuned on osv5m only": {
-      "plonk": 0.42079036139734716,
-      "plonk_yfcc": 0.04151014111019586,
-      "osv5m_baseline": 0.3050691685169537,
-      "geoclip": 0.051249253054315776,
-      "streetclip": 0.6612098277386762,
-      "script": 0.14128316936241414,
+      "plonk": 0.4207903842376365,
+      "plonk_yfcc": 0.0415101190793727,
+      "osv5m_baseline": 0.30506910545958454,
+      "geoclip": 0.051249295267652276,
+      "streetclip": 0.6612098161481236,
+      "script": 0.1412831852321166,
       "language": 0.0,
       "web_phone": 0.0,
       "place": 0.0,
-      "drive_side": 1.181005478839264
+      "drive_side": 1.181005493469321
     },
     "tuned on im2gps3k only": {
-      "plonk": 0.059377661847043205,
-      "plonk_yfcc": 0.49934339022514074,
-      "osv5m_baseline": 0.0780609110792678,
-      "geoclip": 0.5739225019844422,
-      "streetclip": 0.24180376056963931,
-      "script": 0.14318429617612705,
+      "plonk": 0.05937766267071512,
+      "plonk_yfcc": 0.49934338480553797,
+      "osv5m_baseline": 0.07806091396668366,
+      "geoclip": 0.573922497569171,
+      "streetclip": 0.2418037642527101,
+      "script": 0.14318429803566193,
       "language": 0.0,
       "web_phone": 0.0,
       "place": 0.0,
-      "drive_side": 0.14679582746428818
+      "drive_side": 0.14679582819626047
     }
   },
   "datasets": {
@@ -221,8 +221,8 @@
         ]
       },
       "streetclip": {
-        "log_score": -5.35206302816833,
-        "times_blind": 195.040601841925,
+        "log_score": -5.352063013052383,
+        "times_blind": 195.04060479014836,
         "top1": 0.053,
         "top10": 0.272,
         "best_cell_median_miss_km": 794.1712567831173,
@@ -255,8 +255,8 @@
         ]
       },
       "fused": {
-        "log_score": -3.751600889826149,
-        "times_blind": 966.4889734169828,
+        "log_score": -3.7516008665657505,
+        "times_blind": 966.4889958979013,
         "top1": 0.257,
         "top10": 0.633,
         "best_cell_median_miss_km": 157.48907485124735,
@@ -289,8 +289,8 @@
         ]
       },
       "fused, tuned on this set": {
-        "log_score": -3.4269753886844163,
-        "times_blind": 1337.149503470286,
+        "log_score": -3.4269754446703478,
+        "times_blind": 1337.1494286087288,
         "top1": 0.312,
         "top10": 0.68,
         "best_cell_median_miss_km": 109.33833107088552,
@@ -323,8 +323,8 @@
         ]
       },
       "switch: learned": {
-        "log_score": -3.4260465539562874,
-        "times_blind": 1338.3920713465739,
+        "log_score": -3.4260466100379583,
+        "times_blind": 1338.3919962873124,
         "top1": 0.312,
         "top10": 0.68,
         "best_cell_median_miss_km": 109.1738086371058,
@@ -357,8 +357,8 @@
         ]
       },
       "switch: zero-shot": {
-        "log_score": -3.42641273954004,
-        "times_blind": 1337.9020611874419,
+        "log_score": -3.4264128019947044,
+        "times_blind": 1337.90197762922,
         "top1": 0.315,
         "top10": 0.682,
         "best_cell_median_miss_km": 108.85872211945798,
@@ -391,8 +391,8 @@
         ]
       },
       "switch: hard": {
-        "log_score": -3.4360603933774714,
-        "times_blind": 1325.0565095858572,
+        "log_score": -3.436060451359618,
+        "times_blind": 1325.0564327562392,
         "top1": 0.314,
         "top10": 0.678,
         "best_cell_median_miss_km": 109.1738086371058,
@@ -424,44 +424,82 @@
           }
         ]
       },
+      "published": {
+        "log_score": -3.4260219923707336,
+        "times_blind": 1338.4249447816492,
+        "top1": 0.315,
+        "top10": 0.683,
+        "best_cell_median_miss_km": 109.33833107088552,
+        "cover50": 0.609,
+        "area50_km2": 49573.73862035264,
+        "cover90": 0.931,
+        "area90_km2": 539114.407496335,
+        "country_accuracy": 0.637,
+        "country_by_confidence": [
+          {
+            "min_conf": 0.0,
+            "share_of_photos": 1.0,
+            "accuracy": 0.637
+          },
+          {
+            "min_conf": 0.5,
+            "share_of_photos": 0.45,
+            "accuracy": 0.86
+          },
+          {
+            "min_conf": 0.8,
+            "share_of_photos": 0.197,
+            "accuracy": 0.9441624365482234
+          },
+          {
+            "min_conf": 0.95,
+            "share_of_photos": 0.061,
+            "accuracy": 0.9836065573770492
+          }
+        ]
+      },
+      "read_whole": {
+        "photos": 15,
+        "of": 1000
+      },
       "without each source": {
         "plonk": {
-          "log_score": -3.6976873836196704,
-          "times_blind": 1020.0259998604698
+          "log_score": -3.697687398369402,
+          "times_blind": 1020.0259848153606
         },
         "plonk_yfcc": {
-          "log_score": -3.425707613292581,
-          "times_blind": 1338.84578372998
+          "log_score": -3.4257076618341133,
+          "times_blind": 1338.8457187403553
         },
         "osv5m_baseline": {
-          "log_score": -3.707083057768987,
-          "times_blind": 1010.4870505454237
+          "log_score": -3.7070832692770055,
+          "times_blind": 1010.4868368193329
         },
         "geoclip": {
-          "log_score": -3.4346592785493524,
-          "times_blind": 1326.914367141485
+          "log_score": -3.4346593256742963,
+          "times_blind": 1326.9143046107213
         },
         "streetclip": {
-          "log_score": -3.9865234459521623,
-          "times_blind": 764.1371843234617
+          "log_score": -3.9865234511546177,
+          "times_blind": 764.1371803480722
         },
         "script": {
-          "log_score": -3.4264220211909757,
-          "times_blind": 1337.889643305153
+          "log_score": -3.4264220626693738,
+          "times_blind": 1337.8895878116343
         },
         "drive_side": {
-          "log_score": -3.4956957503012074,
-          "times_blind": 1248.3463435910346
+          "log_score": -3.4956957823896784,
+          "times_blind": 1248.3463035335105
         },
         "all text clues": {
-          "log_score": -3.4264220211909757,
-          "times_blind": 1337.889643305153
+          "log_score": -3.4264220626693738,
+          "times_blind": 1337.8895878116343
         }
       },
       "text_fired_subset": {
         "share_of_photos": 0.002,
-        "times_blind_with_text": 2006.3285439503504,
-        "times_blind_without_text": 1989.563674404123
+        "times_blind_with_text": 2006.3291924612322,
+        "times_blind_without_text": 1989.5641747709794
       },
       "text_clues": {
         "script": {
@@ -624,8 +662,8 @@
         ]
       },
       "streetclip": {
-        "log_score": -7.030157893148627,
-        "times_blind": 36.41981106024289,
+        "log_score": -7.03015791561464,
+        "times_blind": 36.419810242034956,
         "top1": 0.014686248331108143,
         "top10": 0.1068090787716956,
         "best_cell_median_miss_km": 1684.2021414785634,
@@ -658,8 +696,8 @@
         ]
       },
       "fused": {
-        "log_score": -3.728400173137731,
-        "times_blind": 989.1743512147887,
+        "log_score": -3.7284002015906825,
+        "times_blind": 989.1743230698587,
         "top1": 0.32309746328437916,
         "top10": 0.6248331108144193,
         "best_cell_median_miss_km": 161.87332753340485,
@@ -692,8 +730,8 @@
         ]
       },
       "fused, tuned on this set": {
-        "log_score": -3.3231395030465785,
-        "times_blind": 1483.4582205626425,
+        "log_score": -3.3231395090023668,
+        "times_blind": 1483.4582117274786,
         "top1": 0.40253671562082777,
         "top10": 0.6755674232309746,
         "best_cell_median_miss_km": 109.71056829035643,
@@ -726,8 +764,8 @@
         ]
       },
       "switch: learned": {
-        "log_score": -3.3320768995783743,
-        "times_blind": 1470.2590372339826,
+        "log_score": -3.332076914654008,
+        "times_blind": 1470.2590150688955,
         "top1": 0.40186915887850466,
         "top10": 0.6722296395193591,
         "best_cell_median_miss_km": 110.23270993081607,
@@ -760,8 +798,8 @@
         ]
       },
       "switch: zero-shot": {
-        "log_score": -3.363803560131425,
-        "times_blind": 1424.344831346277,
+        "log_score": -3.363803533313998,
+        "times_blind": 1424.3448695435404,
         "top1": 0.38985313751668893,
         "top10": 0.6688918558077437,
         "best_cell_median_miss_km": 120.14692916027086,
@@ -794,8 +832,8 @@
         ]
       },
       "switch: hard": {
-        "log_score": -3.378938861089303,
-        "times_blind": 1402.9492662495315,
+        "log_score": -3.3789388706348538,
+        "times_blind": 1402.9492528576077,
         "top1": 0.39586114819759677,
         "top10": 0.6675567423230975,
         "best_cell_median_miss_km": 118.05352448951612,
@@ -827,44 +865,82 @@
           }
         ]
       },
+      "published": {
+        "log_score": -3.203097769023182,
+        "times_blind": 1672.6642786874183,
+        "top1": 0.403871829105474,
+        "top10": 0.6842456608811749,
+        "best_cell_median_miss_km": 105.68186528065917,
+        "cover50": 0.609479305740988,
+        "area50_km2": 37180.30396526448,
+        "cover90": 0.8785046728971962,
+        "area90_km2": 260262.12775685138,
+        "country_accuracy": 0.7082777036048065,
+        "country_by_confidence": [
+          {
+            "min_conf": 0.0,
+            "share_of_photos": 1.0,
+            "accuracy": 0.7082777036048065
+          },
+          {
+            "min_conf": 0.5,
+            "share_of_photos": 0.6495327102803738,
+            "accuracy": 0.9033915724563206
+          },
+          {
+            "min_conf": 0.8,
+            "share_of_photos": 0.4432576769025367,
+            "accuracy": 0.9759036144578314
+          },
+          {
+            "min_conf": 0.95,
+            "share_of_photos": 0.2803738317757009,
+            "accuracy": 0.9928571428571429
+          }
+        ]
+      },
+      "read_whole": {
+        "photos": 1228,
+        "of": 1498
+      },
       "without each source": {
         "plonk": {
-          "log_score": -3.3743023315173275,
-          "times_blind": 1409.4691852289477
+          "log_score": -3.374302307867219,
+          "times_blind": 1409.4692185630472
         },
         "plonk_yfcc": {
-          "log_score": -3.628599705696346,
-          "times_blind": 1092.9886172944273
+          "log_score": -3.628599635558123,
+          "times_blind": 1092.9886939547096
         },
         "osv5m_baseline": {
-          "log_score": -3.364827561733064,
-          "times_blind": 1422.8870464720987
+          "log_score": -3.3648275302898183,
+          "times_blind": 1422.8870912122861
         },
         "geoclip": {
-          "log_score": -3.808646312707085,
-          "times_blind": 912.8982849859383
+          "log_score": -3.8086463008826645,
+          "times_blind": 912.8982957804316
         },
         "streetclip": {
-          "log_score": -3.3825957099232506,
-          "times_blind": 1397.8282619372187
+          "log_score": -3.3825956810852937,
+          "times_blind": 1397.8283022477317
         },
         "script": {
-          "log_score": -3.3639058194131044,
-          "times_blind": 1424.1991863138644
+          "log_score": -3.3639058053185567,
+          "times_blind": 1424.199206387308
         },
         "drive_side": {
-          "log_score": -3.3663004565614636,
-          "times_blind": 1420.7928261616892
+          "log_score": -3.3663004341126275,
+          "times_blind": 1420.7928580568343
         },
         "all text clues": {
-          "log_score": -3.3639058194131044,
-          "times_blind": 1424.1991863138644
+          "log_score": -3.3639058053185567,
+          "times_blind": 1424.199206387308
         }
       },
       "text_fired_subset": {
         "share_of_photos": 0.02069425901201602,
-        "times_blind_with_text": 2422.9950671758097,
-        "times_blind_without_text": 2413.5009842804
+        "times_blind_with_text": 2422.994409885029,
+        "times_blind_without_text": 2413.500282421391
       },
       "text_clues": {
         "script": {
@@ -897,7 +973,7 @@
         "right_side": 0.999
       },
       "zero-shot": {
-        "mean_g": 0.9459703783639841,
+        "mean_g": 0.9459703795776655,
         "right_side": 0.963
       }
     },
@@ -907,7 +983,7 @@
         "right_side": 0.992656875834446
       },
       "zero-shot": {
-        "mean_g": 0.07963287813584582,
+        "mean_g": 0.0796328285018864,
         "right_side": 0.951935914552737
       }
     }
@@ -915,89 +991,115 @@
   "switch_choice": {
     "chosen": "zero-shot",
     "tune_log_score": {
-      "learned": -3.396915634881394,
-      "zero-shot": -3.403725570496051,
-      "constant": -3.7036094013838974
+      "learned": -3.396915592355405,
+      "zero-shot": -3.4037255186384097,
+      "constant": -3.703609340790116
     },
-    "one_system_tune_log_score": -3.7036094029007214
+    "one_system_tune_log_score": -3.7036093423021392
   },
   "recipes": {
     "learned": {
       "road": {
-        "plonk": 0.42244262014291273,
-        "plonk_yfcc": 0.04142470180525384,
-        "osv5m_baseline": 0.3054578365723211,
-        "geoclip": 0.04928348206783792,
-        "streetclip": 0.6629190845396271,
-        "script": 0.07400570287991591,
+        "plonk": 0.4224426414680876,
+        "plonk_yfcc": 0.04142468646864131,
+        "osv5m_baseline": 0.30545777548698916,
+        "geoclip": 0.04928352120957465,
+        "streetclip": 0.6629190705217373,
+        "script": 0.07400582584048968,
         "language": 0.0,
         "web_phone": 0.0,
         "place": 0.0,
-        "drive_side": 1.162677131723018
+        "drive_side": 1.162677136418361
       },
       "everyday": {
-        "plonk": 0.05703231549608168,
-        "plonk_yfcc": 0.5002267146050083,
-        "osv5m_baseline": 0.07731487121916636,
-        "geoclip": 0.5758459730305989,
-        "streetclip": 0.2403507982997324,
-        "script": 0.08473029610509064,
+        "plonk": 0.05703231745761939,
+        "plonk_yfcc": 0.500226707626759,
+        "osv5m_baseline": 0.07731487323509306,
+        "geoclip": 0.5758459688242412,
+        "streetclip": 0.24035080146683327,
+        "script": 0.08473034503532223,
         "language": 0.0,
         "web_phone": 0.0,
         "place": 0.0,
-        "drive_side": 0.2030585120879105
+        "drive_side": 0.2030585353552663
       }
     },
     "zero-shot": {
       "road": {
-        "plonk": 0.4504264300019716,
-        "plonk_yfcc": 0.03787846878102258,
-        "osv5m_baseline": 0.31101381371468584,
-        "geoclip": 0.025061411139286893,
-        "streetclip": 0.6607097077040653,
-        "script": 0.07291930455630831,
+        "plonk": 0.45042641171525133,
+        "plonk_yfcc": 0.03787848435169085,
+        "osv5m_baseline": 0.31101374168941986,
+        "geoclip": 0.02506144140220656,
+        "streetclip": 0.6607097124530191,
+        "script": 0.07291931265651953,
         "language": 0.0,
         "web_phone": 0.0,
         "place": 0.0,
-        "drive_side": 1.1757260037001438
+        "drive_side": 1.1757260817830377
       },
       "everyday": {
-        "plonk": 0.03303316864944498,
-        "plonk_yfcc": 0.5022646096080357,
-        "osv5m_baseline": 0.07245705274934607,
-        "geoclip": 0.5916758949096985,
-        "streetclip": 0.2552265922798662,
-        "script": 0.07504178316217348,
+        "plonk": 0.033033160425429,
+        "plonk_yfcc": 0.5022646071438492,
+        "osv5m_baseline": 0.07245704727989113,
+        "geoclip": 0.5916759118224683,
+        "streetclip": 0.2552265749498651,
+        "script": 0.0750417534892441,
         "language": 0.0,
         "web_phone": 0.0,
         "place": 0.0,
-        "drive_side": 0.2643994365697672
+        "drive_side": 0.26439946053728075
       }
     },
     "constant": {
       "road": {
-        "plonk": 0.2978010190453189,
-        "plonk_yfcc": 0.3218816374083872,
-        "osv5m_baseline": 0.261075306075549,
-        "geoclip": 0.29309855585544836,
-        "streetclip": 0.4495377673529958,
+        "plonk": 0.29780097814066225,
+        "plonk_yfcc": 0.32188155405408214,
+        "osv5m_baseline": 0.2610753704486072,
+        "geoclip": 0.293098592117084,
+        "streetclip": 0.4495377616222389,
         "script": 0.0,
         "language": 0.0,
         "web_phone": 0.0,
         "place": 0.0,
-        "drive_side": 1.07780317494201
+        "drive_side": 1.0778031791160918
       },
       "everyday": {
-        "plonk": 0.2978010190453189,
-        "plonk_yfcc": 0.3218816374083872,
-        "osv5m_baseline": 0.261075306075549,
-        "geoclip": 0.29309855585544836,
-        "streetclip": 0.4495377673529958,
+        "plonk": 0.29780097814066225,
+        "plonk_yfcc": 0.32188155405408214,
+        "osv5m_baseline": 0.2610753704486072,
+        "geoclip": 0.293098592117084,
+        "streetclip": 0.4495377616222389,
         "script": 0.0,
         "language": 0.0,
         "web_phone": 0.0,
         "place": 0.0,
-        "drive_side": 1.07780317494201
+        "drive_side": 1.0778031791160918
+      }
+    },
+    "whole photo": {
+      "road": {
+        "plonk": 0.45117786042641084,
+        "plonk_yfcc": 0.034116666384848136,
+        "osv5m_baseline": 0.3115106939754113,
+        "geoclip": 0.023621076438101626,
+        "streetclip": 0.6629743627468324,
+        "script": 0.07559168084512845,
+        "language": 0.0,
+        "web_phone": 0.0,
+        "place": 0.0,
+        "drive_side": 1.1782943214725903
+      },
+      "everyday": {
+        "plonk": 0.025035285472007233,
+        "plonk_yfcc": 0.5479945827578294,
+        "osv5m_baseline": 0.055321950178400844,
+        "geoclip": 0.6172409103242082,
+        "streetclip": 0.22710011974466598,
+        "script": 0.07710832055627184,
+        "language": 0.0,
+        "web_phone": 0.0,
+        "place": 0.0,
+        "drive_side": 0.22217852997396653
       }
     }
   }

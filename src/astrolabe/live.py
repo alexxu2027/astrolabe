@@ -3,8 +3,9 @@
     live = Live()                   # loads every model; about a minute
     a = live.answer(photo)          # a dict the demo page can draw; nothing is stored
 
-Two differences from the published scores, both in docs/plan_demo.md: the driving side is the average of the five
-models, and text clues are off.
+A clearly everyday photo is read as three squares, not only its middle one, as in the published results; that takes
+about three times as long. Two differences from the published scores, both in docs/plan_demo.md: the driving side is
+the average of the five models, and text clues are off.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from .fusion import CountryTable, FusionModel, fuse, stack, zero_shot_feature
 from .hexmap import Base, cell_area_km2
 from .sources import EVERYDAY_PROMPTS, MAP_SOURCES, ROAD_PROMPTS, SOURCES, source_maps, streetclip_clue
 from .trainset import BIG
+from .views import average, views
 from .why import explain_photo
 
 MOST = 300  # hexagons sent to the page
@@ -65,21 +67,24 @@ class Live:
     def answer(self, photo: Image.Image) -> dict:
         t = time.time()
         photo, faces = blur_faces(photo)
-        enc, key = self.countries.encoder, ["now"]
+        enc, ims, keys = self.countries.encoder, [photo], ["now"]
         try:
-            emb = enc.encode([photo], key)[1]  # kept for the moment: PLONK's road model uses the same pass
-            clue = streetclip_clue(self.countries.country_probs(emb)[0], self.countries.codes)
+            emb = enc.encode(ims, keys)[1]  # kept for the moment: PLONK's road model uses the same pass
             road = float(self.model.road_likeness(zero_shot_feature(emb, self.road_text, self.everyday_text))[0])
+            if whole := self.model.reads_whole(road):
+                ims, keys = views(photo), ["middle", "one end", "other end"]
+                emb = enc.encode(ims, keys)[1]
+            clue = streetclip_clue(self.countries.country_probs(emb).mean(0), self.countries.codes)
             cands = {}
             for name in MAP_SOURCES:
                 p = self.priors[name]
                 if name.startswith("plonk"):
                     p.generator.manual_seed(0)  # the same photo always gets the same answer
-                    o = p.predict([photo], key if name == "plonk" else None)[0]
-                    cands[name] = (o.lats, o.lons, np.full(len(o.lats), 1 / len(o.lats)))
+                    got = p.predict(ims, keys if name == "plonk" else None)
+                    got = [(o.lats, o.lons, np.full(len(o.lats), 1 / len(o.lats))) for o in got]
                 else:
-                    o = p.predict([photo])[0]
-                    cands[name] = (o.lats, o.lons, o.weights)
+                    got = [(o.lats, o.lons, o.weights) for o in p.predict(ims)]
+                cands[name] = average(got) if whole else got[0]
         finally:
             enc.cache.clear()  # nothing of the photo stays behind
         clues = {"drive_side": self.side([photo], self.codes)[0]}
@@ -92,7 +97,7 @@ class Live:
         sure = float(corrected(np.array([q[top[0]]]), np.array([road]), self.curve)[0])
         return {
             "photo": photo, "faces": len(faces), "country": country_name(str(self.table.codes[top[0]])), "sure": round(sure, 3),
-            "word": why["word"], "line": why["line"], "road_like": round(road, 2),
+            "word": why["word"], "line": why["line"], "road_like": round(road, 2), "whole": whole,
             "top": [[country_name(str(self.table.codes[i])), round(float(q[i]), 4)] for i in top],
             "rings": [np.round(np.array(h3.cell_to_boundary(str(c)))[:, ::-1], 2).ravel().tolist() for c in m.cells[:n]],
             "p": [float(f"{x:.3g}") for x in total[:n]], "centre": [round(float(v)) for v in m.top],

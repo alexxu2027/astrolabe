@@ -22,6 +22,8 @@ Plan of 2026-12-24 (Alex: "yes and then build"). Upload a photo, get a map, a pl
 - **Driving side:** the average of the five models, not the one that never saw the country (which can't be known for a new photo). Measured separately: 82% right.
 - **Text clues are off.** They need 12 text readers in memory and rarely fire.
 
+Since 2026-12-25 a clearly everyday photo is read as three squares, as in the published results. That takes about 27 seconds on the processor instead of about 9.
+
 ## Left out of version one
 
 A public address, Docker (not installed on this PC), ONNX versions of the models, text reading, and photos in HEIC format where the browser can't open them. Going public also needs a decision on hosting, and StreetCLIP's licence only allows non-commercial use.

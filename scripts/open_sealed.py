@@ -119,6 +119,7 @@ def run_models(name: str, clues: list[str]) -> None:
             subprocess.run([sys.executable, f"scripts/{cmd[0]}", "--dataset", name], cwd=ROOT, check=True)
             mark.write_text("done\n")
     streetclip_cache(SEALED[name])
+    subprocess.run([sys.executable, "scripts/view_candidates.py", "--dataset", name], cwd=ROOT, check=True)  # skips finished files
 
 
 def score(ds, model: dict, others: dict[str, dict], correction: dict, take=None, workers: int = 4) -> pd.DataFrame:
@@ -131,6 +132,7 @@ def score(ds, model: dict, others: dict[str, dict], correction: dict, take=None,
     from astrolabe.hexmap import Base
     from astrolabe.priors.streetclip_prior import StreetCLIPPrior
     from astrolabe.sources import EVERYDAY_PROMPTS, MAP_SOURCES, ROAD_PROMPTS, add_trained_clues, load_text_clues, streetclip_clue
+    from astrolabe.views import whole_inputs
 
     fm = FusionModel(model)
     res = model["res"]
@@ -156,6 +158,9 @@ def score(ds, model: dict, others: dict[str, dict], correction: dict, take=None,
     guesses = [streetclip_clue(row, prior.codes) for row in prior.country_probs(emb)]
     text_emb = prior.encoder.encode_text(ROAD_PROMPTS + EVERYDAY_PROMPTS)
     g = fm.road_likeness(zero_shot_feature(emb, text_emb[:len(ROAD_PROMPTS)], text_emb[len(ROAD_PROMPTS):]))
+    whole = whole_inputs(ds.name, [i for i, x in zip(ids, g) if fm.reads_whole(x)], prior)
+    guesses = [streetclip_clue(whole[i][1], prior.codes) if i in whole else c for i, c in zip(ids, guesses)]
+    places = [whole[x][0] if x in whole else {n: tuple(v[i] for v in cands[n]) for n in MAP_SOURCES} for i, x in enumerate(ids)]
     del prior
     from astrolabe.sources import use_trained
 
@@ -165,7 +170,9 @@ def score(ds, model: dict, others: dict[str, dict], correction: dict, take=None,
     truth = t[["border_country"]]
     for label, m in {"": model, **{f"_without_{c}": o for c, o in others.items()}}.items():
         f = FusionModel(m)
-        jobs = [({n: tuple(x[i] for x in cands[n]) for n in MAP_SOURCES}, (guesses[i], texts[i]), t.latitude[i], t.longitude[i],
+        if (f.whole or {}).get("below") != (fm.whole or {}).get("below"):
+            raise ValueError("the two systems read different photos whole; rerun scripts/fuse.py for both")
+        jobs = [(places[i], (guesses[i], texts[i]), t.latitude[i], t.longitude[i],
                  [f.weights_for(g[i])], 0) for i in range(len(t))]
         with ProcessPoolExecutor(workers, initializer=F._init, initargs=(base, cells, m["settings"], table, clues_in(m))) as ex:
             rows = [r[0] for r in ex.map(F.score_photo, jobs, chunksize=10)]

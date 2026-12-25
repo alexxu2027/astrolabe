@@ -47,6 +47,7 @@ from astrolabe.sources import (
     streetclip_clue,
 )
 from astrolabe.sources import LABELS as SOURCE_LABELS
+from astrolabe.views import whole_inputs
 from astrolabe.why import explain_photo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +130,7 @@ def main() -> None:
     clues = [streetclip_clue(row, prior.codes) for row in prior.country_probs(emb)]
     text_emb = prior.encoder.encode_text(ROAD_PROMPTS + EVERYDAY_PROMPTS)
     g = model.road_likeness(zero_shot_feature(emb, text_emb[:len(ROAD_PROMPTS)], text_emb[len(ROAD_PROMPTS):]))
+    whole = whole_inputs("osv5m", [i for i, x in zip(ids, g) if model.reads_whole(x)], prior)
     texts = add_trained_clues(load_text_clues("osv5m", ids, borders), "osv5m", ids, list(country_cells))
 
     photos = Photos(get("osv5m"))
@@ -140,6 +142,8 @@ def main() -> None:
         im.save(SITE / "img" / f"{r['id']}.jpg", quality=80)
         c = {p: (cands[p][1][cands[p][0][r["id"]]], cands[p][2][cands[p][0][r["id"]]],
                  cands[p][3][cands[p][0][r["id"]]]) for p in MAP_SOURCES}
+        if r["id"] in whole:  # a clearly everyday photo: all of it was read, not only its middle square
+            c, clues[j] = whole[r["id"]][0], streetclip_clue(whole[r["id"]][1], prior.codes)
         st = stack(source_maps(c, clues[j], texts[j], model.settings, base, country_cells))
         w = model.weights_for(g[j])
         why = explain_photo(st, w, table, float(g[j]), model.sources, texts[j], correction)
@@ -162,7 +166,7 @@ def main() -> None:
 
     osv = metrics["datasets"]["osv5m"]
     every = metrics["datasets"]["im2gps3k"]
-    used = f"switch: {model.switch}"
+    used = "published"
     keys = ("times_blind", "top1", "top10", "cover50", "cover90", "area90_km2", "best_cell_median_miss_km",
             "country_accuracy")
     summary = [{"view": v, "label": LABELS[v], **{k: osv[used if v == "fused" else v][k] for k in keys}}

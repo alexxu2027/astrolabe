@@ -27,6 +27,7 @@ from astrolabe.sources import (
     load_text_clues,
     streetclip_clue,
 )
+from astrolabe.views import whole_inputs
 from astrolabe.worth import CACHE
 
 
@@ -58,7 +59,10 @@ def main() -> None:
         text = prior.encoder.encode_text(ROAD_PROMPTS + EVERYDAY_PROMPTS)
         g = model.road_likeness(zero_shot_feature(emb, text[:len(ROAD_PROMPTS)], text[len(ROAD_PROMPTS):]))
         clues = add_trained_clues(load_text_clues(name, ids, borders), name, ids, list(cells))
-        jobs = [({n: tuple(x[i] for x in cands[n]) for n in MAP_SOURCES}, (guesses[i], clues[i]), t.latitude[i], t.longitude[i],
+        whole = whole_inputs(name, [x for x, y in zip(ids, g) if model.reads_whole(y)], prior)
+        places = [whole[x][0] if x in whole else {n: tuple(v[i] for v in cands[n]) for n in MAP_SOURCES} for i, x in enumerate(ids)]
+        guesses = [streetclip_clue(whole[x][1], prior.codes) if x in whole else c for x, c in zip(ids, guesses)]
+        jobs = [(places[i], (guesses[i], clues[i]), t.latitude[i], t.longitude[i],
                  model.weights_for(g[i])) for i in range(len(t))]
         with ProcessPoolExecutor(4, initializer=F._init, initargs=(base, cells, raw["settings"], table, TRAINED_SOURCES)) as ex:
             maps = list(ex.map(one, jobs, chunksize=10))

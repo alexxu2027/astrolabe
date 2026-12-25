@@ -40,6 +40,22 @@ Scored once, on the test halves, on 2026-12-25 (`results/views_everyday.json`). 
 
 - **Everyday photos:** the true place gets about 14% more probability than with the middle square and the same number of draws, and about 17% more than today. More draws alone gave +0.030, with a range that touches zero, so the gain comes from seeing the sides.
 - **Road photos:** no harm larger than 0.01, which was the bar. That is because only 15 of them change. It does not show that the whole photo is safe for road photos in general.
-- **What this doesn't say:** how many more countries it gets right, or whether the certainty is still honest for the switched photos. Neither was measured here.
+- **What this didn't say:** how many more countries it gets right, or whether the certainty is still honest for the switched photos. Both are below.
 
-Nothing is switched on. That is Alex's call.
+## Switched on, 2026-12-25 (Alex's go)
+
+**Certainty, checked first, on the tune halves only.** For the 1,303 tune photos that change, today's correction curve said 69% on average and was right 69% of the time; "confident" answers were right 96% of the time. A refitted shared curve and a separate one for these photos did no better on photographers they weren't fitted on. So the one shared curve is kept and refitted as usual.
+
+**Then the published map was rebuilt** (`scripts/fuse.py`). Its average scores on the test halves equal the judged ones to within 0.0000001, and no unchanged photo moved by more than 0.00004.
+
+| Test halves | Before | Now |
+|---|---|---|
+| Everyday: right country | 68.6% | **70.8%** (45 newly right, 12 newly wrong) |
+| Everyday: typical miss | 120 km | **106 km** |
+| Everyday: probability on the true hexagon, against an even spread | 1,424x | **1,673x** |
+| Road: right country | 63.8% | 63.7% (one photo) |
+| Road: typical miss | 109 km | 109 km |
+
+"Confident" is right 96% of the time on road photos and 99% on everyday ones.
+
+**The live demo** does the same. On 12 test photos it gave the published country 11 times; on the twelfth the published map was only 12% sure. An everyday photo takes about 27 seconds on the processor instead of about 9.

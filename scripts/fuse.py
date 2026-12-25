@@ -16,6 +16,13 @@ For comparison, the script also fits weights on each test set alone: the gap
 between that and the one-system weights is what a perfect "road photo or
 not" switch could add. And it drops each source in turn to show what each adds.
 
+Clearly everyday photos (the switch under 0.1) are read as three squares, so the
+models see all of the photo and not only its middle (docs/plan_views_everyday.md).
+They have weights of their own; every other photo keeps the map above. That is the
+published map ("published" in the metrics). scripts/view_candidates.py must have run
+for both halves first. The comparisons (each source alone, without each source, the
+other switches) are all made on the middle squares.
+
 All maps use the land background (results/map_settings*_land.json).
 Country accuracy here uses real borders for the truth on both test sets
 (OSV-5M's own labels follow the nearest named place; see borders.py).
@@ -76,6 +83,7 @@ from astrolabe.sources import (  # noqa: E402
     text_map,
     use_trained,
 )
+from astrolabe.views import EVERYDAY_BELOW, whole_inputs  # noqa: E402
 
 RESULTS = ROOT / "results"
 OUT = RESULTS  # where this run writes; changed by --without
@@ -300,8 +308,34 @@ def main() -> None:
         text = load_text_clues(ds_name, list(truth.id), borders)
         text = add_trained_clues(text, ds_name, list(truth.id), list(country_cells))
         data[ds_name] = {"truth": truth, "clues": clues, "cands": cand_lists, "ds": ds, "emb": emb, "zs": zs,
-                         "text": text}
+                         "text": text, "prior": prior}
         del prior, emb
+
+    # The switch is fitted here, not in step 5, because it decides which photos are read whole.
+    tune_x = {d: data[d]["truth"]["tune"].to_numpy() for d in DATASETS}
+    X = {"learned": np.concatenate([data[d]["emb"][tune_x[d]] for d in DATASETS]),
+         "zero-shot": np.concatenate([data[d]["zs"][tune_x[d]] for d in DATASETS])[:, None]}
+    y = np.concatenate([np.full(tune_x[d].sum(), 1.0 if d == "osv5m" else 0.0) for d in DATASETS])
+    who = np.concatenate([data[d]["truth"]["photographer"].to_numpy()[tune_x[d]] for d in DATASETS])
+    gates, g_tune = {}, {}
+    for name, x in X.items():
+        norm = name == "learned"
+        l2 = pick_l2(x, y, norm, who) if norm else 1e-3
+        g_tune[name] = out_of_fold(x, y, l2, norm, who)
+        gates[name] = Gate.fit(x, y, l2=l2, normalize=norm)
+        print(f"switch {name}: l2 {l2}, tune out-of-fold balanced accuracy {balanced_acc(g_tune[name], y):.3f}")
+    g_tune["constant"] = np.full(len(y), 0.5)
+
+    # The published inputs: three squares for clearly everyday photos, today's for the rest.
+    for d in DATASETS:
+        t = data[d]["truth"]
+        g = data[d]["g"] = gates["zero-shot"].prob(data[d]["zs"][:, None])
+        prior = data[d].pop("prior")
+        whole = whole_inputs(d, list(t.id[g < EVERYDAY_BELOW]), prior)
+        data[d]["whole"] = {i: (whole[x][0], (streetclip_clue(whole[x][1], prior.codes), data[d]["text"][i]))
+                            for i, x in enumerate(t.id) if x in whole}
+        print(f"{d}: {len(whole)} photos read whole, {sum(~t['tune'].iloc[list(data[d]['whole'])])} of them in the test half")
+        del prior, whole
 
     # StreetCLIP is no longer needed: free it before the worker processes start.
     import gc
@@ -342,12 +376,17 @@ def main() -> None:
     print("settings:", json.dumps(settings))
 
     # 4. Stacks for every photo.
-    stacks = {}
+    stacks, published = {}, {}  # published: the same, with the three squares where the photo is read whole
     with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, TRAINED_SOURCES)) as ex:
         for d in DATASETS:
             t = data[d]["truth"]
             jobs = list(zip(data[d]["cands"], zip(data[d]["clues"], data[d]["text"]), t.latitude, t.longitude))
             stacks[d] = list(ex.map(build_stack, jobs, chunksize=20))
+            w = data[d]["whole"]
+            whole_jobs = [(*w[i], t.latitude[i], t.longitude[i]) for i in w]
+            published[d] = stacks[d].copy()
+            for i, s in zip(w, ex.map(build_stack, whole_jobs, chunksize=20), strict=True):
+                published[d][i] = s
             print(f"{d}: {len(jobs)} stacks, median {np.median([len(c) for _, c, _ in stacks[d]]):.0f} rows")
 
     def pool(ds_list, part):
@@ -372,20 +411,7 @@ def main() -> None:
     # 5b. The road-photo switch. Two versions: a classifier on the StreetCLIP embedding, and a
     # zero-shot one from text prompts (2 numbers, so it can't learn camera quirks of the test sets).
     # The recipes are fitted on out-of-fold switch outputs, so they don't over-trust the switch.
-    tune_x = {d: data[d]["truth"]["tune"].to_numpy() for d in DATASETS}
-    X = {"learned": np.concatenate([data[d]["emb"][tune_x[d]] for d in DATASETS]),
-         "zero-shot": np.concatenate([data[d]["zs"][tune_x[d]] for d in DATASETS])[:, None]}
-    y = np.concatenate([np.full(tune_x[d].sum(), 1.0 if d == "osv5m" else 0.0) for d in DATASETS])
-    who = np.concatenate([data[d]["truth"]["photographer"].to_numpy()[tune_x[d]] for d in DATASETS])
-    gates, g_tune = {}, {}
-    for name, x in X.items():
-        norm = name == "learned"
-        l2 = pick_l2(x, y, norm, who) if norm else 1e-3
-        g_tune[name] = out_of_fold(x, y, l2, norm, who)
-        gates[name] = Gate.fit(x, y, l2=l2, normalize=norm)
-        print(f"switch {name}: l2 {l2}, tune out-of-fold balanced accuracy {balanced_acc(g_tune[name], y):.3f}")
-    g_tune["constant"] = np.full(len(y), 0.5)
-
+    # (Fitted after step 2.)
     def gated_pool(g_all):
         sts, rows, a, at = [], [], [], 0
         for d in DATASETS:
@@ -414,6 +440,17 @@ def main() -> None:
     # road photos. The zero-shot switch (two text prompts, 2 fitted numbers) can't learn camera or
     # compression quirks, and got all of those right. Real uploads won't come from either test set.
     chosen = "zero-shot"
+    # Weights for the photos read whole. Fitted on every tune photo with its published inputs, as judged on
+    # 2026-12-25 (scripts/judge_views.py); only photos under the cutoff use them.
+    sts, rows, a = [], [], []
+    for d in DATASETS:
+        pick = np.flatnonzero(tune_x[d])
+        sts += [Stack(cells=None, tiers=None, logp=gated(published[d][i][0], data[d]["g"][i]), counts=published[d][i][1], base=base)
+                for i in pick]
+        rows += [published[d][i][2] for i in pick]
+        a += [1.0 / len(pick)] * len(pick)
+    recipes["whole photo"] = Pool(sts, rows, a).fit(mask=np.concatenate([usable, usable])).reshape(2, K)
+    del sts
     best = max(["learned", "zero-shot"], key=lambda n: tune_obj[n])
     print("chosen switch:", chosen, f"(by design; {best} is best by tune score)")
     # What each source adds to the switched system: drop it from both recipes and refit.
@@ -477,6 +514,15 @@ def main() -> None:
                           [blend(recipes[chosen], g_t[j])], 0) for j, i in enumerate(tune_idx)]
             tune_rows = [r[0] for r in ex.map(score_photo, tune_jobs, chunksize=10)]
             test_rows = [r[n_img + 2 + variants.index(chosen)] for r in per]
+            # The published map: photos read whole get their own maps and weights, the rest are as above.
+            w = data[d]["whole"]
+            whole_jobs = [(*w[i], t.latitude[i], t.longitude[i], [blend(recipes["whole photo"], data[d]["g"][i])], int(i in shown))
+                          for i in w]
+            whole_rows = dict(zip(w, ex.map(score_photo, whole_jobs, chunksize=10), strict=True))
+            tune_rows = [whole_rows[i][0] if i in w else r for i, r in zip(tune_idx, tune_rows, strict=True)]
+            test_rows = [whole_rows[i][0] if i in w else r for i, r in zip(test_idx, test_rows, strict=True)]
+            res["published"] = summarize(test_rows, tt)
+            res["read_whole"] = {"photos": int(sum(i in w for i in test_idx)), "of": len(test_idx)}
             pd.concat([pd.DataFrame({"id": t.id[idx].to_numpy(), "half": half, "country": t.border_country[idx].to_numpy(),
                                      "photographer": t.photographer[idx].to_numpy(),
                                      "road_like": g, "log_score": [np.log(r["p"]) for r in rows],
@@ -504,9 +550,9 @@ def main() -> None:
             print(d, "fused x blind:", round(res["fused"]["times_blind"]))
             for j, i in enumerate(test_idx):
                 if i in shown:
-                    r = per[j][n_img + 2 + variants.index(chosen)]
+                    r = test_rows[j]
                     examples.append({"id": t.id[i], "true_country": t.border_country[i], "country": r["country"],
-                                     "conf": r["conf"], "miss_km": r["miss"], "sources": per[j][-1],
+                                     "conf": r["conf"], "miss_km": r["miss"], "sources": (whole_rows[i] if i in w else per[j])[-1],
                                      "road_like": float(g_test[chosen][j]),
                                      "text": describe_text(data[d]["text"][i])})
 
@@ -517,6 +563,8 @@ def main() -> None:
     (OUT / "fusion_metrics.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     model = {"res": RES, "base": "land", "sea_share": 0.02, "sources": SOURCES, "settings": settings,
              "switch": chosen, "recipes": {"road": recipes[chosen][0].tolist(), "everyday": recipes[chosen][1].tolist()},
+             "whole": {"below": EVERYDAY_BELOW, "recipes": {"road": recipes["whole photo"][0].tolist(),
+                                                            "everyday": recipes["whole photo"][1].tolist()}},
              "gate": gates[chosen].to_json(),
              "gate_input": "StreetCLIP image embedding" if chosen == "learned" else
              {"feature": "mean cosine to road prompts minus mean cosine to everyday prompts",
@@ -530,6 +578,7 @@ def write_report(report: dict, examples: list) -> None:
 
     chosen = report["switch_choice"]["chosen"]
     rc = report["recipes"][chosen]
+    read = [(report["datasets"][d]["read_whole"], n) for d, n in (("osv5m", "road"), ("im2gps3k", "everyday"))]
     lines = ["# Fusion (Phase 3c)", "",
              "All sources' maps combined by a weighted log-pool (see `src/astrolabe/fusion.py`). One set of map "
              "settings for both kinds of photo. The weights either are one fixed set (\"one system\") or are "
@@ -537,6 +586,10 @@ def write_report(report: dict, examples: list) -> None:
              "where g is the switch's probability that the photo looks like a road photo. Everything is chosen on "
              "the tune halves of both test sets (each counting equally); every number below is from the test "
              "halves. Land background. Right country uses real borders for the truth on both sets.", "",
+             f"**The published map** also reads clearly everyday photos (g under {EVERYDAY_BELOW}) as three squares instead of the "
+             "middle one, with weights of their own (docs/plan_views_everyday.md): "
+             + " and ".join(f"{r['photos']:,} of {r['of']:,} {n} test photos" for r, n in read)
+             + ". Every other row and comparison below uses the middle square only.", "",
              f"Switch used: **{chosen}** ({'a classifier on the StreetCLIP image embedding' if chosen == 'learned' else 'zero-shot: StreetCLIP similarity to road prompts minus everyday prompts, with 2 fitted numbers'}). "  # noqa: E501
              "The learned switch scores slightly higher here but, checked by eye, recognises the two test sets "
              "(camera, compression) rather than the scene, so it would misjudge real uploads; see HANDOFF.md. "
@@ -545,14 +598,16 @@ def write_report(report: dict, examples: list) -> None:
              + f", one system {report['switch_choice']['one_system_tune_log_score']:.3f} "
              "(a constant switch must equal the one system).", "",
              "## Weights", "", "| Source | Map setting | One system | Road recipe | Everyday recipe | "
-             "Tuned on road photos only | Tuned on everyday photos only |", "|---|---|---|---|---|---|---|"]
+             "Everyday recipe, whole photo | Tuned on road photos only | Tuned on everyday photos only |",
+             "|---|---|---|---|---|---|---|---|"]
     for name in SOURCES:
         s = report["settings"][name]
         setting = (f"{s['bandwidth_km']} km, bg {s['background']}" if "bandwidth_km" in s
                    else f"bg {s['background']}")
         ws = report["weights"]
         lines.append(f"| {LABELS[name]} | {setting} | {ws['one system'][name]:.2f} | {rc['road'][name]:.2f} | "
-                     f"{rc['everyday'][name]:.2f} | {ws['tuned on osv5m only'][name]:.2f} | "
+                     f"{rc['everyday'][name]:.2f} | {report['recipes']['whole photo']['everyday'][name]:.2f} | "
+                     f"{ws['tuned on osv5m only'][name]:.2f} | "
                      f"{ws['tuned on im2gps3k only'][name]:.2f} |")
     lines += ["", "## The switch on the test halves", "",
               "| Switch | Road photos called road-like | Everyday photos called everyday | Mean g, road | Mean g, everyday |",
@@ -569,20 +624,21 @@ def write_report(report: dict, examples: list) -> None:
                   "|---|---|---|---|---|---|---|---|---|---|"]
         rows = [(LABELS[n] + " alone", res[n]) for n in IMAGE_SOURCES] + [
             ("Fused, one system", res["fused"]),
-            ("Fused with learned switch" + (" (**used**)" if chosen == "learned" else ""), res["switch: learned"]),
-            ("Fused with zero-shot switch" + (" (**used**)" if chosen == "zero-shot" else ""), res["switch: zero-shot"]),
+            ("Fused with learned switch", res["switch: learned"]),
+            ("Fused with zero-shot switch", res["switch: zero-shot"]),
             ("Fused with hard switch (all-or-nothing)", res["switch: hard"]),
-            ("Fused, tuned on this set only (ceiling)", res["fused, tuned on this set"])]
+            ("Fused, tuned on this set only (ceiling)", res["fused, tuned on this set"]),
+            (f"**Published: {chosen} switch, everyday photos read whole**", res["published"])]
         for label, m in rows:
             lines.append(f"| {label} | {m['times_blind']:,.0f} | {100 * m['top1']:.1f}% | {100 * m['top10']:.1f}% | "
                          f"{100 * m['country_accuracy']:.1f}% | {100 * m['cover50']:.0f}% | {m['area50_km2']:,.0f} km² | "
                          f"{100 * m['cover90']:.0f}% | {m['area90_km2']:,.0f} km² | "
                          f"{m['best_cell_median_miss_km']:,.0f} km |")
-        used = res[f"switch: {chosen}"]
-        lines += ["", "Without each source (switched system, recipes refitted): x blind "
+        used, middle = res["published"], res[f"switch: {chosen}"]
+        lines += ["", "Without each source (switched system on middle squares, recipes refitted): x blind "
                   + ", ".join(f"without {LABELS[n]} {v['times_blind']:,.0f}" for n, v in res["without each source"].items())
-                  + f" (all sources: {used['times_blind']:,.0f}).", "",
-                  "When the switched fused map is confident about the country:", "",
+                  + f" (all sources: {middle['times_blind']:,.0f}).", "",
+                  "When the published map is confident about the country:", "",
                   "| Top country probability at least | Share of photos | Right country |", "|---|---|---|"]
         for c in used["country_by_confidence"]:
             acc = "n/a" if c["accuracy"] is None else f"{100 * c['accuracy']:.1f}%"

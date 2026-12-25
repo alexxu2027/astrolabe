@@ -1,10 +1,13 @@
 """Every image model's answers for three views of each tune photo (docs/plan_views.md). Scores nothing. Local only.
 
+scripts/fuse.py needs both halves: run it once plain and once with --half test.
+
 Writes data/blurred/views/<model>_<set>.npz, one file at a time, and skips files that exist. PLONK also draws twice
 more for the middle view, so that both sides of the comparison have the same number of draws.
 
 Usage: python scripts/gpu.py -- python scripts/view_candidates.py [--limit 8 --out some/folder]
        --half test   the test photos that are clearly everyday photos (docs/plan_views_everyday.md), to views_test/
+       --dataset sealed_everyday   the same for a sealed set, to views/ (only scripts/open_sealed.py runs this)
 """
 
 import argparse
@@ -16,7 +19,7 @@ import pandas as pd
 from build_candidates import load
 from tqdm import tqdm
 
-from astrolabe.datasets import BLURRED, DATASETS, Photos, get
+from astrolabe.datasets import BLURRED, CACHE, DATASETS, ROOT, SEALED, Photos, get
 from astrolabe.halves import tune_mask
 from astrolabe.views import EVERYDAY_BELOW, views
 
@@ -48,16 +51,31 @@ def run(name: str, model, rows: pd.DataFrame, photos: Photos) -> dict:
     return out
 
 
+def everyday_ones(ds, s: pd.DataFrame) -> pd.DataFrame:
+    """The photos of a sealed set that the published model reads whole, by its own road-photo switch."""
+    from astrolabe.encoders import StreetCLIPEncoder
+    from astrolabe.fusion import FusionModel, zero_shot_feature
+    from astrolabe.sources import EVERYDAY_PROMPTS, ROAD_PROMPTS
+
+    model, enc = FusionModel.load(ROOT / "results" / "fusion_model.json"), StreetCLIPEncoder.shared()
+    enc.load_cache(CACHE / f"streetclip_{ds.sample.stem}.npz")
+    emb = np.stack([enc.cache[i][1] for i in s["id"]])
+    enc.cache.clear()
+    g = model.road_likeness(zero_shot_feature(emb, enc.encode_text(ROAD_PROMPTS), enc.encode_text(EVERYDAY_PROMPTS)))
+    return s[[model.reads_whole(x) for x in g]]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
     ap.add_argument("--half", choices=("tune", "test"), default="tune")
+    ap.add_argument("--dataset", choices=list(SEALED))
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     a.out = a.out or BLURRED / ("views" if a.half == "tune" else "views_test")
     a.out.mkdir(parents=True, exist_ok=True)
     for name in MODELS:
-        todo = [d for d in DATASETS if not (a.out / f"{name}_{d}.npz").exists()]
+        todo = [d for d in ([a.dataset] if a.dataset else DATASETS) if not (a.out / f"{name}_{d}.npz").exists()]
         if not todo:
             continue
         if name == "streetclip":
@@ -68,7 +86,7 @@ def main() -> None:
         for d in todo:
             ds, t = get(d), time.time()
             s = pd.read_csv(ds.sample, dtype={"id": str}, keep_default_na=False)
-            rows = s[tune_mask(s)]
+            rows = everyday_ones(ds, s) if a.dataset else s[tune_mask(s)]
             if a.half == "test":
                 f = pd.read_csv(BLURRED / f"fused_scores_{d}.csv", dtype={"id": str}, keep_default_na=False).query("half == 'test'")
                 rows = s[~tune_mask(s) & s["id"].isin(f["id"][f["road_like"] < EVERYDAY_BELOW])]
