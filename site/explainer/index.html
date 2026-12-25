@@ -58,6 +58,8 @@
   const images = S.find((s) => s.kind === "images"), all = S.find((s) => s.kind === "all");
   const share = (s, c) => (s.top.find((t) => t[0] === c) || [0, 0])[1];
 
+  const PIECE = 0.42, REVEAL = 8, SWEEP = 9, BOX = 96; // seconds per piece, for the uncovering and for the hiding; the hidden square in pixels
+
   // ---------- the steps ----------
   const steps = [
     { title: "One photo", text: "No location is attached. The question is where in the world it was taken.", photo: "plain" },
@@ -66,16 +68,27 @@
   S.filter((s) => s.kind === "alone").forEach((s) => steps.push({ map: s, photo: "plain", title: `${s.name} says ${s.top[0][0]}`,
     text: `Its own best country gets ${pct(s.top[0][1])}. Taller hexagons are likelier places.` + (!s.tallest ? "" :
       ` The tallest one is ${s.tallest.length > 1 ? "shared by " + s.tallest.join(" and ") : s.tallest.length ? "in " + s.tallest[0] : "at sea"}, but ${s.top[0][0]}'s hexagons add up to more than any other country's.`) }));
+  const Q = D.pieces, V = D.reveal, K = D.cover, points = (x) => Math.round(100 * x);
+  if (Q) { const by = {}; Q.forEach((q) => (by[q.regions[0][0]] = by[q.regions[0][0]] || []).push(q)); const groups = Object.entries(by).sort((a, b) => b[1].length - a[1].length);
+    const clip = S.find((s) => s.name === "StreetCLIP"), area = (q) => q.box[2] * q.box[3], wide = [...Q].sort((a, b) => area(b) - area(a))[0];
+    Q.forEach((q) => { q.group = groups.findIndex((g) => g[0] === q.regions[0][0]); });
+    steps.push({ map: clip, photo: "pieces", secs: 1.2 + Q.length * PIECE + 3, title: "Each piece, judged alone",
+      text: `We cut out ${Q.length} things and asked StreetCLIP about each one by itself. Lines join pieces that point to the same part of the world. ` +
+        `Small pieces can mislead: ${groups[0][1].length} lean towards ${groups[0][0]}. The largest, the ${wide.what}, leans towards ${wide.regions[0][0] === "Caribbean" ? "the Caribbean" : wide.regions[0][0]} (${pct(wide.regions[0][1])}).`,
+      list: groups.map((g, i) => [g[0], g[1].length, i]), note: "Pieces by the part of the world each one suggests alone. The combined answer uses the whole photo, not these pieces." }); }
   steps.push({ map: images, photo: "plain", secs: 6, title: `Together they lean towards ${images.top[0][0]}`,
     text: `Five image models are combined, each counting as much as it has earned on road photos. Places that several of them find likely rise; places only one likes sink. ${images.top[0][0]} now has ${pct(images.top[0][1])}.` });
-  steps.push({ map: all, photo: "cam", secs: 7, title: `Traffic drives on the ${side}`,
-    text: `Our own model is ${pct(sideP)} sure of that. The lit area shows roughly which part of the photo it used. Countries that drive on the other side sink, and ${all.top[0][0]} goes from ${pct(share(images, all.top[0][0]))} to ${pct(all.top[0][1])}.` });
-  const K = D.cover, points = (x) => Math.round(100 * x);
-  if (K) steps.push({ map: all, photo: "cover", secs: 11, title: K.marks.length ? "Which parts mattered most?" : "No single spot gives it away",
-    text: `A square hides one part of the photo at a time, ${K.tested} places in all, and everything is run again. ` +
-      (K.low > 0 ? `Hiding any part of the middle costs about ${points(K.low)} to ${points(K.high)} points of certainty. ` : "") +
-      (K.marks.length ? "The brackets mark places that mattered more, or less, than a typical one." : "No spot reliably mattered more than the others, so the answer rests on the whole scene.") +
-      (K.edge !== null && K.edge < 0.01 ? " Hiding the sides changed almost nothing, because the image models only look at the middle square." : "") });
+  const enough = V ? V.left.findIndex((v, i) => V.left.slice(i).every((u) => (side === "left" ? u : 1 - u) >= 0.95)) : -1, late = V ? V.back.findIndex((v, i) => V.back.slice(i).every((u) => (side === "left" ? u : 1 - u) >= 0.9)) : -1;
+  steps.push({ map: all, photo: V ? "reveal" : "cam", secs: V ? REVEAL + 3.5 : 7, title: `Traffic drives on the ${side}`,
+    text: (V && enough > 0 ? `We uncovered the photo bit by bit for our own model, the parts it relies on first. With ${pct(V.shares[enough])} showing it was already ${points(side === "left" ? V.left[enough] : 1 - V.left[enough])}% sure. In the opposite order it needed ${pct(V.shares[late])}. ` : `Our own model is ${pct(sideP)} sure of that. `) +
+      `Countries that drive on the other side sink, and ${all.top[0][0]} goes from ${pct(share(images, all.top[0][0]))} to ${pct(all.top[0][1])}.` });
+  if (K) { const mid = K.sure.map((v, i) => i).filter((i) => { const x = i % K.across * (W - BOX) / (K.across - 1); return x + BOX > K.square[0] && x < K.square[0] + K.square[2]; });
+    const other = K.names.map((n, k) => [n, mid.filter((i) => K.first[i] === k).length]).filter((n) => n[0] !== D.answer).sort((a, b) => b[1] - a[1])[0];
+    steps.push({ map: all, photo: "cover", secs: SWEEP + 5, title: K.marks.length ? "Which parts mattered most?" : "No single spot gives it away",
+      text: `Now the reverse: a square hides one part at a time, ${K.tested} places in all, and everything runs again. ` +
+        (K.low > 0 ? `Hiding any part of the middle costs about ${points(K.low)} to ${points(K.high)} points of certainty` + (other && other[1] ? `, and in ${other[1]} of ${mid.length} places there ${other[0]} takes the lead. ` : ". ") : "") +
+        (K.marks.length ? "The marks show places that mattered more, or less, than a typical one." : "No spot reliably matters more than the rest, so the answer rests on the whole scene.") +
+        (K.edge !== null && K.edge < 0.01 ? " The sides change nothing, because the image models only see the middle square." : "") }); }
   const word = D.sure >= 0.9 ? "Confident" : D.sure >= 0.7 ? "Fairly sure" : "Not sure";
   steps.push({ map: all, photo: "plain", truth: true, secs: 8, title: `${word}: ${D.answer}, ${pct(D.sure)}`,
     text: `The photo was taken in ${D.country}. The map alone gives ${pct(all.top[0][1])}; the published certainty is corrected for how often answers like this turned out right.` +
@@ -126,25 +139,75 @@
     if (t <= 0) return; const g = 0.35 * (1 - settle(t / 0.9)), [x, y, w, h] = b;
     corners(q, x - g * w, y - g * h, w * (1 + 2 * g), h * (1 + 2 * g), ease(t / 0.4)); if (text) label(q, x, y, text, ease((t - 0.6) / 0.4)); }
 
-  const SWEEP = 6, BOX = 96, legs = 5 * (W - BOX) + (H - BOX);
-  function spotAt(u) { // along the rows and down between them, at one speed
-    const row = W - BOX, down = (H - BOX) / 4; let d = clamp(u) * legs;
-    for (let r = 0; r < 5; r++) { const x = (f) => (r % 2 ? 1 - f : f) * row; if (d <= row || r === 4) return [x(clamp(d / row)), r * down]; d -= row; if (d <= down) return [x(1), r * down + d]; d -= down; } }
-  function glide(t) { let x = 0, y = 0; for (let i = -4; i <= 4; i++) { const p = spotAt((t + i * 0.025) / SWEEP); x += p[0] / 9; y += p[1] / 9; } return [x, y]; } // rounds the turns
+  // the readout: one fixed strip along the bottom of the photo, so the numbers are always in the same place
+  const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace", HUES = ["#ffb454", "#5fb4ff", "#d6d6d6", "#9be08a", "#e58fd0"], STRIP = () => 46 / k;
+  function strip(q, a) { const h = STRIP(); q.globalAlpha = a; const g = q.createLinearGradient(0, H - 1.7 * h, 0, H); g.addColorStop(0, "rgba(8,10,12,0)"); g.addColorStop(0.45, "rgba(8,10,12,.82)"); g.addColorStop(1, "rgba(8,10,12,.92)");
+    q.fillStyle = g; q.fillRect(0, H - 1.7 * h, W, 1.7 * h); q.globalAlpha = 1; }
+  function say(q, text, x, y, size, color = "#fff", align = "left", weight = 500) { q.font = `${weight} ${size / k}px ${MONO}`; q.textAlign = align; q.textBaseline = "alphabetic"; q.fillStyle = color; q.fillText(text, x, y); const w = q.measureText(text).width; q.textAlign = "left"; return w; }
+  function trace(q, x, y, w, h, vals, upto, color, dash) { // vals: [across 0..1, up 0..1]
+    q.strokeStyle = color; q.lineWidth = 1.5 / k; q.lineJoin = "round"; q.setLineDash(dash ? [3 / k, 3 / k] : []); q.beginPath(); let on = false, last = null;
+    for (let i = 0; i < vals.length; i++) { let [u, v] = vals[i]; if (u > upto) { if (last) { const f = (upto - last[0]) / (u - last[0]); u = upto; v = last[1] + (v - last[1]) * f; } else break; }
+      const X = x + u * w, Y = y + (1 - v) * h; on ? q.lineTo(X, Y) : q.moveTo(X, Y); on = true; const done = vals[i][0] > upto; last = [u, v]; if (done) break; }
+    q.stroke(); q.setLineDash([]); if (last) { q.fillStyle = color; q.beginPath(); q.arc(x + last[0] * w, y + (1 - last[1]) * h, 2.4 / k, 0, 7); q.fill(); } }
+
+  // each piece alone
+  const mid2 = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2];
+  const joins = (() => { if (!Q) return []; const out = []; // each piece is joined to the nearest earlier one of its group
+    Q.forEach((p, i) => { let best = null; for (let j = 0; j < i; j++) if (Q[j].group === p.group) { const a = mid2(p.box), b = mid2(Q[j].box), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (!best || d < best[1]) best = [j, d]; } if (best) out.push([i, best[0]]); }); return out; })();
+  function drawPieces(q, t) { const T = (i) => t - 0.5 - i * PIECE, now = Math.min(Q.length - 1, Math.floor((t - 0.5) / PIECE)), over = T(Q.length - 1) > PIECE + 0.3;
+    q.fillStyle = `rgba(0,0,0,${0.45 * ease(t / 0.5)})`; q.fillRect(0, 0, W, H); 
+    Q.forEach((p, i) => { if (T(i) <= 0) return; const [x, y, w, h] = p.box; q.save(); q.globalAlpha = ease(T(i) / 0.25) * (p.box[2] * p.box[3] > W * H / 12 ? 0.55 : 1); q.beginPath(); q.rect(x, y, w, h); q.clip(); q.drawImage(img, 0, 0, W, H); q.restore(); }); // a piece keeps its light
+    for (const [i, j] of joins) { const u = settle(T(i) / 0.5); if (T(i) <= 0) continue; const a = mid2(Q[i].box), b = mid2(Q[j].box); q.strokeStyle = HUES[Q[i].group % 5]; q.globalAlpha = 0.75; q.lineWidth = 1 / k; q.beginPath(); q.moveTo(...a); q.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); q.stroke(); }
+    const taken = [];
+    Q.forEach((p, i) => { if (T(i) <= 0) return; const [x, y, w, h] = p.box, c = HUES[p.group % 5], live = !over && i === now, g = (1 - settle(T(i) / 0.35)) * 10 / k, big = w * h > W * H / 12; q.globalAlpha = ease(T(i) / 0.15) * (big && !live ? 0.55 : 1);
+      q.strokeStyle = c; q.lineWidth = (live ? 2 : 1.1) / k; q.strokeRect(x - g, y - g, w + 2 * g, h + 2 * g); const [cx, cy] = mid2(p.box); q.fillStyle = c; q.fillRect(cx - 1.5 / k, cy - 1.5 / k, 3 / k, 3 / k);
+      const text = `${p.what} ${points(p.regions[0][1])}%`; q.font = `500 ${10 / k}px ${MONO}`; const tw = q.measureText(text).width + 6 / k, th = 13 / k; // a name only where there is room for it
+      for (const [X, Y] of [[x, y - th - 1 / k], [x, y + h + 1 / k], [x + w - tw, y - th - 1 / k], [x + 2 / k, y + 2 / k]]) { if (X < 2 || X + tw > W - 2 || Y < 2 || Y + th > H - STRIP()) continue; if (taken.some((o) => X < o[0] + o[2] && X + tw > o[0] && Y < o[1] + th && Y + th > o[1])) continue;
+        taken.push([X, Y, tw]); q.fillStyle = "rgba(8,10,12,.72)"; q.fillRect(X, Y, tw, th); say(q, text, X + 3 / k, Y + 10 / k, 10, c); break; } q.globalAlpha = 1; });
+    strip(q, ease(t / 0.5)); if (t > 0.5) { const p = Q[Math.max(0, now)], pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k; q.globalAlpha = ease((t - 0.5) / 0.3);
+      if (!over) { say(q, `${p.what}, alone`, pad, y1, 11, "#c9ced3"); say(q, `${p.regions[0][0]} ${points(p.regions[0][1])}%`, pad, y2, 13, HUES[p.group % 5], "left", 600); say(q, `${now + 1}/${Q.length}`, W - pad, y2, 11, "#c9ced3", "right"); }
+      else { const names = [...new Set(Q.map((p) => p.group))].sort((a, b) => a - b).slice(0, 2); names.forEach((g, i) => { const m = Q.filter((p) => p.group === g); say(q, `${m.length} ${m.length > 1 ? "pieces" : "piece"}: ${m[0].regions[0][0]}`, pad, i ? y2 : y1, 12, HUES[g % 5], "left", 600); }); }
+      q.globalAlpha = 1; } }
+
+  // the photo uncovered bit by bit
+  const M = document.createElement("canvas"), rankOf = V ? new Uint8Array(V.rank.length / 2).map((v, i) => parseInt(V.rank.substr(2 * i, 2), 16)) : null, tiles = [];
+  if (V) { M.width = V.cols; M.height = rankOf.length / V.cols; const n = 4; // tiles flash as the uncovering reaches them
+    for (let y = 0; y + n <= M.height; y += n) for (let x = 0; x + n <= M.width; x += n) { let m = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) m += rankOf[(y + j) * V.cols + x + i] / n / n / 255; tiles.push([x * W / M.width, y * H / M.height, n * W / M.width, n * H / M.height, 1 - m]); } }
+  const reading = (shares, vals, s) => { let i = shares.findIndex((v) => v >= s); if (i <= 0) return vals[Math.max(0, i)]; const f = (s - shares[i - 1]) / (shares[i] - shares[i - 1]); return vals[i - 1] + (vals[i] - vals[i - 1]) * f; };
+  function mask(s, dim) { const q = M.getContext("2d"), d = q.createImageData(M.width, M.height); rankOf.forEach((v, i) => { d.data[4 * i] = 8; d.data[4 * i + 1] = 10; d.data[4 * i + 2] = 12; d.data[4 * i + 3] = Math.round(dim * (1 - ease((v / 255 - (1 - s)) / 0.035 + 0.5 - (s <= 0 ? 1 : 0)))); }); q.putImageData(d, 0, 0); }
+  function drawReveal(q, t) { const u = clamp((t - 0.7) / REVEAL), s = u ** 2.3, end = ease((t - REVEAL - 1) / 0.8), shown = end > 0 ? V.shares[enough] + (1 - V.shares[enough]) * (1 - end) : s; // at the end, back to what was enough
+    mask(shown, 235 - 75 * end); q.globalAlpha = ease(t / 0.5); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = "high"; q.drawImage(M, 0, 0, W, H); q.globalAlpha = 1;
+    if (!end) for (const [x, y, w, h, at] of tiles) { const age = (s - at) / Math.max(0.03, s * 0.16); if (at > s && at < s + 0.02 + 0.05 * s && u > 0) { q.strokeStyle = "rgba(255,180,84,.35)"; q.lineWidth = 0.8 / k; q.strokeRect(x, y, w, h); } else if (age >= 0 && age < 1 && u < 1) { q.strokeStyle = `rgba(255,180,84,${0.9 * (1 - age)})`; q.lineWidth = 1 / k; q.strokeRect(x, y, w, h); } }
+    strip(q, ease(t / 0.5)); const pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, gw = Math.min(W * 0.36, 210 / k), gx = W - pad - gw, gy = H - 38 / k, gh = 28 / k, good = (v) => side === "left" ? v : 1 - v, at = end > 0.5 ? V.shares[enough] : s;
+    q.globalAlpha = ease(t / 0.6); say(q, `${pct(at)} of the photo showing`, pad, y1, 11, "#c9ced3"); say(q, `drives on the ${side} ${points(good(reading(V.shares, V.left, at)))}%`, pad, y2, 13, "#ffb454", "left", 600);
+    q.strokeStyle = "rgba(255,255,255,.22)"; q.lineWidth = 1 / k; q.beginPath(); q.moveTo(gx, gy + gh / 2); q.lineTo(gx + gw, gy + gh / 2); q.stroke(); // the 50% line
+    const line = (v) => V.shares.map((x, i) => [x, clamp(good(v[i]))]); if (end > 0) trace(q, gx, gy, gw, gh, line(V.back), end, "#8b949c", true); trace(q, gx, gy, gw, gh, line(V.left), s, "#ffb454"); q.globalAlpha = 1; }
+
+  // one place hidden at a time
+  const down = K ? K.tested / K.across : 1, placeOf = (i) => [i % K.across * (W - BOX) / (K.across - 1), Math.floor(i / K.across) * (H - BOX) / (down - 1)];
+  const order = K ? K.sure.map((v, i) => { const r = Math.floor(i / K.across), c = i % K.across; return r * K.across + (r % 2 ? K.across - 1 - c : c); }) : []; // there and back, so the square never jumps
+  const ORANGE = [255, 122, 60];
+  function drawCover(q, t) { t -= 0.5; const n = K.tested, f = clamp(t / SWEEP) * n, i = Math.min(n - 1, Math.floor(f)), done = t >= SWEEP, cw = (W - BOX) / (K.across - 1), ch = (H - BOX) / (down - 1), after = ease((t - SWEEP) / 0.7), most = Math.max(...K.sure.map((v) => K.whole - v));
+    q.fillStyle = `rgba(8,10,12,${0.5 * ease((t + 0.5) / 0.5)})`; q.fillRect(0, 0, W, H);
+    for (let m = 0; m < Math.min(n, Math.floor(f) + (done ? 1 : 0)); m++) { const j = order[m], loss = clamp((K.whole - K.sure[j]) / most), [x, y] = placeOf(j).map((v, e) => v + (BOX - (e ? ch : cw)) / 2), z = 0.18 + 0.72 * loss, born = clamp((f - m) / 3); // a cell's size and strength: the certainty lost there
+      q.fillStyle = `rgba(${ORANGE},${(0.12 + 0.6 * loss) * born})`; q.fillRect(x + cw * (1 - z) / 2, y + ch * (1 - z) / 2, cw * z, ch * z); q.strokeStyle = `rgba(${ORANGE},${0.25 * born})`; q.lineWidth = 0.7 / k; q.strokeRect(x + 1 / k, y + 1 / k, cw - 2 / k, ch - 2 / k); }
+    if (t > 0 && after < 1) { const a = placeOf(order[i]), b = placeOf(order[Math.min(n - 1, i + 1)]), g = f - i, x = a[0] + (b[0] - a[0]) * g, y = a[1] + (b[1] - a[1]) * g; q.globalAlpha = (1 - after) * ease(t / 0.3); q.fillStyle = "rgba(138,138,138,.92)"; q.fillRect(x, y, BOX, BOX); q.strokeStyle = "#fff"; q.lineWidth = 1.5 / k; q.strokeRect(x, y, BOX, BOX); q.globalAlpha = 1; }
+    if (after > 0) { const [x, y, a, b] = K.square, m = 3 / k; corners(q, x + m, y + m, a - 2 * m, b - 2 * m, after); label(q, x + 8 / k, y + 2 / k, "what the image models see", after); }
+    strip(q, ease((t + 0.5) / 0.5)); const pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, gw = Math.min(W * 0.36, 210 / k), gx = W - pad - gw, gy = H - 38 / k, gh = 28 / k, j = order[Math.floor(i / 3) * 3], low = Math.min(...K.sure);
+    if (t > 0) { q.globalAlpha = ease(t / 0.3); say(q, done ? `${n} places tested` : `place ${i + 1} of ${n} hidden`, pad, y1, 11, "#c9ced3");
+      say(q, done ? `${D.answer} ${points(K.whole)}% → ${points(low)}% at worst` : `${K.names[K.first[j]]} leads · ${D.answer} ${points(K.sure[j])}%`, pad, y2, 12.5, done ? "#fff" : K.names[K.first[j]] === D.answer ? "#fff" : "#ff9a66", "left", 600);
+      if (W * k > 480) trace(q, gx, gy, gw, gh, order.map((o, m) => [m / (n - 1), K.sure[o] / 0.8]), f / n, "#ff7a3c"); q.globalAlpha = 1; } }
 
   function overlay(q, kind, t) { // everything on top of the photo; t: seconds into the step
     if (kind === "patches") { const edge = 90, x = (W + edge) * ease(t / 2.4); q.imageSmoothingEnabled = false; q.globalAlpha = 0.72; q.drawImage(P, 0, 0, W, H); q.globalAlpha = 1; q.imageSmoothingEnabled = true;
       const g = q.createLinearGradient(x - edge, 0, x, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "#000"); q.globalCompositeOperation = "destination-out"; q.fillStyle = g; q.fillRect(0, 0, W, H); q.globalCompositeOperation = "source-over"; }
     if (kind === "cam") { q.globalAlpha = ease(t / 1.2); q.imageSmoothingQuality = "high"; q.drawImage(C, 0, 0, W, H); q.globalAlpha = 1;
       camBoxes.forEach((b, i) => lockOn(q, b.box, i ? "" : `drives on the ${side}, ${pct(sideP)}`, t - 0.7 - 0.25 * i)); }
-    if (kind === "cover") { t -= 0.5; const seen = ease(t / 0.4) * (1 - ease((t - SWEEP) / 0.5)), after = t - SWEEP - 0.3;
-      if (seen > 0) { const [x, y] = glide(t); q.globalAlpha = seen; q.fillStyle = "#8a8a8a"; q.fillRect(x, y, BOX, BOX); q.strokeStyle = "rgba(255,255,255,.9)"; q.lineWidth = 1.5 / k; q.strokeRect(x, y, BOX, BOX); q.globalAlpha = 1; }
-      if (after > 0) { const [x, y, a, b] = K.square, o = settle(after / 1.1), X = x * o, Y = y * o, A = W - (W - a) * o, B = H - (H - b) * o; // the frame closes from the photo's edges to what the models see
-        q.fillStyle = `rgba(0,0,0,${0.6 * o})`; q.fillRect(0, 0, X, H); q.fillRect(X + A, 0, W - X - A, H); q.fillRect(X, 0, A, Y); q.fillRect(X, Y + B, A, H - Y - B);
-        const m = 3 / k; corners(q, X + m, Y + m, A - 2 * m, B - 2 * m, ease(after / 0.4)); label(q, X + 8 / k, Y + 2 / k, "what the image models see", ease((after - 0.8) / 0.4));
-        K.marks.forEach((b, i) => lockOn(q, b.box, `${b.change < 0 ? "−" : "+"}${Math.abs(100 * b.change).toFixed(0)} points against a typical spot`, after - 1.4 - 0.25 * i)); } }
+    if (kind === "pieces") drawPieces(q, t);
+    if (kind === "reveal") drawReveal(q, t);
+    if (kind === "cover") drawCover(q, t);
   }
-  function layer(kind, t, a) { if (kind === "plain" || a <= 0) return; l2.clearRect(0, 0, W, H); overlay(l2, kind, t);
+  function layer(kind, t, a) { if (kind === "plain" || a <= 0) return; l2.globalAlpha = 1; l2.clearRect(0, 0, W, H); overlay(l2, kind, t);
     p2.globalAlpha = a; p2.drawImage(L, 0, 0, W, H); p2.globalAlpha = 1; }
   function drawPhoto(kind, t, was, wasT) { // the last step's marks fade out as this one's fade in
     p2.drawImage(img, 0, 0, W, H); if (was) layer(was, wasT, 1 - ease(t / 0.5)); layer(kind, t, 1); }
@@ -165,15 +228,15 @@
     if (i !== at) { was = steps[at].photo; wasT = still ? 99 : (performance.now() - t0) / 1000; }
     at = i; to = goal(steps[i]); from = steps[i].map && cur.zoom < 1 ? { ...cur, full: to.full } : cur; t0 = performance.now(); const s = steps[i];
     $("title").textContent = s.title; $("text").textContent = s.text;
-    $("list").innerHTML = s.map ? s.map.top.map(([n, p]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * p / s.map.top[0][1]}%"></div></span><span class="v">${pct(p)}</span></div>`).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
+    $("list").innerHTML = s.list ? s.list.map(([n, c, g]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * c / s.list[0][1]}%;background:${HUES[g % 5]}"></div></span><span class="v">${c}</span></div>`).join("") + `<div class="small">${s.note}</div>` : s.map ? s.map.top.map(([n, p]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * p / s.map.top[0][1]}%"></div></span><span class="v">${pct(p)}</span></div>`).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
     [...$("dots").children].forEach((d, j) => { d.className = j <= i ? "on" : ""; d.toggleAttribute("aria-current", j === i); });
     $("back").disabled = !i; $("next").disabled = i === steps.length - 1; wake();
   }
   function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000; if (fresh) fit();
-    if (t < 10) drawPhoto(steps[at].photo, t, was, wasT); else if (fresh || still) drawPhoto(steps[at].photo, t);
+    if (t < 20) drawPhoto(steps[at].photo, t, was, wasT); else if (fresh || still) drawPhoto(steps[at].photo, t);
     if (t < 2 || fresh || still) { cur = G.blend(from, to, ease(t / 1.8)); G.draw(cur); } fresh = false; // a globe at rest is not redrawn
     if (playing && (performance.now() - t0) / 1000 > (steps[at].secs || 4)) { if (at < steps.length - 1) return show(at + 1); set(false); }
-    if (t < 10 || playing) wake(); }
+    if (t < 20 || playing) wake(); }
   const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
   function set(p) { playing = p; $("play").textContent = p ? "Pause" : at === steps.length - 1 ? "Replay" : "Play"; if (p) { was = null; t0 = performance.now(); from = cur; wake(); } }
   $("play").onclick = () => { if (!playing && at === steps.length - 1) show(0); set(!playing); };

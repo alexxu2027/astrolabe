@@ -70,6 +70,23 @@ def cover_test(z, size) -> dict | None:
             "marks": marks}
 
 
+def pieces(photo: str) -> list | None:
+    """What StreetCLIP makes of each thing in the photo alone (scripts/pieces.py): its likeliest part of the world."""
+    f = BLURRED / "evidence" / f"{photo}_pieces.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+def reveal(photo: str) -> dict | None:
+    """The driving-side model's answer while the photo is uncovered (scripts/reveal.py), with the grey cover."""
+    f = BLURRED / "evidence" / f"{photo}_reveal.npz"
+    if not f.exists():
+        return None
+    with np.load(f) as z:
+        rank, left, shares = z["rank"], z["left"][0], z["shares"]
+    return {"shares": shares.round(4).tolist(), "left": left[0].round(3).tolist(), "back": left[1].round(3).tolist(),
+            "cols": rank.shape[1], "rank": "".join(f"{v:02x}" for v in (rank.clip(0, 1) * 255).round().astype(int).ravel())}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", default="1457788294571509")
@@ -145,6 +162,13 @@ def main() -> None:
     rgb = (z["patches"] * 255).round().astype(int)
     again = np.array(info["sure_256"])
     cover = cover_test(z, im.size)
+    if cover:  # every test of the grey square: the certainty in the answer, and which country then leads
+        j, n = int(z["jitter"]), cover["tested"]
+        now = z["countries"][1 + j:1 + j + n].argmax(1)
+        names = sorted({country_name(str(z["codes"][k])) for k in now})
+        first = [names.index(country_name(str(z["codes"][k]))) for k in now]
+        cover |= {"across": len(np.unique(z["boxes"][:, 0])), "whole": round(float(z["sure"][0]), 3), "names": names, "first": first,
+                  "sure": z["sure"][1 + j:1 + j + n].round(3).tolist()}
     data = {
         "size": list(im.size), "credit": info["credit"], "country": country_name(info["true"]), "lat": float(row["latitude"]),
         "lon": float(row["longitude"]), "answer": country_name(info["answer"]), "sure": round(sure, 3),
@@ -153,14 +177,13 @@ def main() -> None:
         "p_left": round(float(side["p_left"]), 3), "road": round(road, 3),
         "patches": {"rows": rgb.shape[0], "cols": rgb.shape[1], "hex": "".join(f"{v:02x}" for v in rgb.ravel())},
         "cam": (z["cam"] / max(float(z["cam"].max()), 1e-9)).round(2).tolist(),
-        "cover": cover,
+        "cover": cover, "pieces": pieces(a.id), "reveal": reveal(a.id),
         "steps": steps, "rings": [np.round(np.array(h3.cell_to_boundary(c))[:, ::-1], 2).ravel().tolist() for c in index],
         "land": outlines(),
     }
     f = OUT / "data.js"
     f.write_text("window.EXPLAINER = " + json.dumps(data, separators=(",", ":")) + ";\n", encoding="utf-8", newline="\n")
     print(f"wrote {f.relative_to(ROOT)} ({f.stat().st_size / 1e6:.2f} MB), {len(index)} hexagons, {len(data['land'])} outlines")
-    print(f"cover test: {cover}")
     for s in steps:
         print(f"{s.get('name', s['kind']):16s} {s['top'][:3]}")
     print(f"answer {data['answer']} {sure:.1%}, repeated {data['again']}")

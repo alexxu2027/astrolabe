@@ -467,6 +467,15 @@ Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `do
 - **SigLIP 2 was dropped** from the everyday model: PE alone did as well (57.7% against 57.8%). Only PE features are being finished (`M:/astrolabe/runs/everyday/embed_pe_loop.sh`), so the settings search and the training must use `encoders=[pe]`.
 - `scripts/check_claims.py` recomputes the figures in the docs that had no saved source (`results/claims.json`). Still without one: the check by eye of 144 photos for faces, and the two quick checks in the driving-side model card (400 everyday photos, 200 turned photos).
 
+## Explainer: every mark is a measured number (night of 2026-12-24)
+
+Alex found the glow and the boxes "an afterthought" and liked the TouchDesigner blob-tracking look, as long as it conveys good information. So three views of `site/explainer` now draw only real results:
+- **Each piece, judged alone** (`scripts/pieces.py`): 15 things found by Grounding DINO, and the part of the world StreetCLIP names for each cut-out. Lines join pieces of the same region. This is not what moved the answer, and the page says so.
+- **Driving side** (`scripts/reveal.py`): the model's own answer while the photo is uncovered. 96% sure with the most useful 8% showing; near 50/50 with 76% showing in the opposite order. A blurred cover gives the same picture.
+- **Hiding one place at a time:** all 180 results of `scripts/evidence.py`, and which country leads each time.
+
+For another photo: `evidence.py` (graphics card), then `reveal.py` and `pieces.py` (processor, one to two minutes each), then `make_explainer.py`. Alex's private phone copy is the artifact "How Astrolabe reads one photo"; it is the same files with `globe.js` beside `index.html`.
+
 ## Phase 5: live demo
 
 **Version one built 2026-12-24 (Alex: "yes and then build"), on this computer only.** Plan and limits in `docs/plan_demo.md`. Start it with `uv run --extra demo --extra priors --extra clues --extra train python scripts/serve.py`, then open http://127.0.0.1:8770. It needs `data/` and the driving-side models in `M:/astrolabe/runs`. About 11 s a photo on the processor, longer when the PC is busy, and about 8 GB of memory. `scripts/check_live.py` compared 8 of the page's photos: same country in all, certainty within 0.02 on average and 0.06 at most. Not done: a public address, Docker, ONNX, text reading, the laptop.
