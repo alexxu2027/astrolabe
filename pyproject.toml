@@ -49,6 +49,8 @@ train = [
 ]
 # The vision-language trial (docs/vlm_trial.md). Needs an NVIDIA card.
 vlm = ["bitsandbytes>=0.51.0"]
+# The live demo (docs/plan_demo.md). Its models also need the priors, clues and train extras.
+demo = ["fastapi", "uvicorn"]
 
 [dependency-groups]
 dev = ["pytest", "ruff>=0.14"]

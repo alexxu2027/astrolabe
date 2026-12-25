@@ -460,7 +460,11 @@ Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `do
 - Open Images has street lights, traffic signs and fire hydrants, but no bollards or utility poles.
 - Suggested: try Grounding DINO first, on about 200 road photos checked by eye; use Vistas only if road lines need it.
 
-## Phase 5 plan (outline): live demo
+## Phase 5: live demo
+
+**Version one built 2026-12-24 (Alex: "yes and then build"), on this computer only.** Plan and limits in `docs/plan_demo.md`. Start it with `uv run --extra demo --extra priors --extra clues --extra train python scripts/serve.py`, then open http://127.0.0.1:8770. It needs `data/` and the driving-side models in `M:/astrolabe/runs`. About 11 s a photo on the processor, longer when the PC is busy, and about 8 GB of memory. `scripts/check_live.py` compared 8 of the page's photos: same country in all, certainty within 0.02 on average and 0.06 at most. Not done: a public address, Docker, ONNX, text reading, the laptop.
+
+### Outline from before
 
 - **FastAPI** upload back end, packaged with **Docker**, running on the Surface laptop server (ONNX models, CPU only), with the safeguards already decided: faces blurred, coarse answers, nothing stored, rate limits.
 - A free hosted demo (e.g. Gradio on Hugging Face Spaces) and GitHub Pages for the gallery, both only when Alex says so.
