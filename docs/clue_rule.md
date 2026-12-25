@@ -30,6 +30,7 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 |---|---|---|---|---|---|
 | 2026-12-23 | drive_side | 1: five models, each skipping a fifth of countries | +0.069 (+0.035 to +0.103) | +0.002 (-0.001 to +0.005) | yes |
 | 2026-12-24 | poles | 1: five models, each skipping a fifth of photographers | -0.000 (-0.000 to +0.000) | +0.000 (-0.000 to +0.000) | no |
+| 2026-12-25 | everyday | 1: PE features, head only; no weight in the road recipe | +0.023 (+0.001 to +0.047) | +0.383 (+0.172 to +0.650) | yes |
 
 *(Measured when it was switched on. Since 2026-12-25 everyday photos are read whole, so the same files now say 62.3% to 63.7% and other everyday numbers.)* **What the driving-side clue changed on the test halves** (`results/fusion_comparison.md` against `results/without_drive_side/`): right country on road photos 62.4% to 63.8%, typical miss 114 to 109 km, x blind 1,248 to 1,338. Everyday photos: right country 68.6% both ways, x blind 1,421 to 1,424.
 

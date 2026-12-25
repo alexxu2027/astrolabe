@@ -57,4 +57,16 @@ Checked afterwards because the gain is so large:
 - **On road photos the gain leans on known photographers:** +0.166 on the 806 photos by people whose other photos it trained on, -0.029 on the other 194. No gain on roads should be claimed from this.
 - Not ruled out: PE itself learned from a very large set of web photos, which may include some of these. That holds for the other image models too.
 
-The test halves have not been touched with it.
+**On the test halves, scored once on 2026-12-25: it passes the clue rule** (`docs/clue_rule.md`, `results/with_everyday/`). Everyday photos +0.383 (+0.172 to +0.650), so about 47% more probability on the true place; road photos +0.023 (+0.001 to +0.047), not hurt. A first run was stopped for low memory before it gave any score.
+
+| Everyday test photos | Published map | With our model |
+|---|---|---|
+| Probability on the true hexagon, against an even spread | 1,673x | **2,453x** |
+| True hexagon among the ten likeliest | 68.4% | **72.4%** |
+| Area that should hold the truth 90% of the time | 260,000 km² (holds it 88%) | **211,000 km²** (holds it 89%) |
+| Right country | 70.8% | 71.7% (73 newly right, 60 newly wrong) |
+| Typical miss of the single best hexagon | 106 km | 109 km |
+
+So the map gets clearly sharper in the right places, and 72% of the photos gain. **The first guess hardly changes:** the country difference, +0.9 points, could be chance (-1.9 to +5.4), and the typical miss is no better.
+
+Not switched on: Alex's call. Before that, the certainty has to be checked on the tune halves, and the live demo needs the PE encoder.
