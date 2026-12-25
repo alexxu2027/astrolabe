@@ -23,7 +23,7 @@
   h2 { font-size:19px; margin:0 0 4px } .say p { margin:0; max-width:60ch }
   .row { display:grid; grid-template-columns:minmax(0,11em) 1fr 3.4em; gap:8px; align-items:center; font-size:14px; padding:2px 0 }
   .row .n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .row .v { text-align:right; font-variant-numeric:tabular-nums }
-  .bar { height:8px; border-radius:2px; background:var(--accent); transition:width .6s } .small { font-size:13px; color:var(--soft) }
+  .bar { height:8px; border-radius:2px; background:var(--accent); transition:width .6s } .live .bar { transition:none } .small { font-size:13px; color:var(--soft) }
   nav { display:flex; gap:8px; align-items:center; margin-top:16px; flex-wrap:wrap }
   nav button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:8px; padding:7px 14px; cursor:pointer }
   #play { background:var(--accent); color:var(--on); border-color:var(--accent); min-width:84px }
@@ -58,7 +58,7 @@
   const images = S.find((s) => s.kind === "images"), all = S.find((s) => s.kind === "all");
   const share = (s, c) => (s.top.find((t) => t[0] === c) || [0, 0])[1];
 
-  const PIECE = 0.42, REVEAL = 8, SWEEP = 9, BOX = 96; // seconds per piece, for the uncovering and for the hiding; the hidden square in pixels
+  const PIECE = 0.72, REVEAL = 8, SWEEP = 10, BOX = 96; // seconds per piece, for the uncovering and for the hiding; the hidden square in pixels
 
   // ---------- the steps ----------
   const steps = [
@@ -72,7 +72,9 @@
   if (Q) { const by = {}; Q.forEach((q) => (by[q.regions[0][0]] = by[q.regions[0][0]] || []).push(q)); const groups = Object.entries(by).sort((a, b) => b[1].length - a[1].length);
     const clip = S.find((s) => s.name === "StreetCLIP"), area = (q) => q.box[2] * q.box[3], wide = [...Q].sort((a, b) => area(b) - area(a))[0];
     Q.forEach((q) => { q.group = groups.findIndex((g) => g[0] === q.regions[0][0]); });
-    steps.push({ map: clip, photo: "pieces", secs: 1.2 + Q.length * PIECE + 3, title: "Each piece, judged alone",
+    { const left = [...Q], far = (a, b) => Math.hypot(a.box[0] + a.box[2] / 2 - b.box[0] - b.box[2] / 2, a.box[1] + a.box[3] / 2 - b.box[1] - b.box[3] / 2); Q.length = 0; // region by region, always on to the nearest: the frame's own path joins the pieces that agree
+      while (left.length) { const g = Math.min(...left.map((p) => p.group)), at = Q[Q.length - 1], c = left.filter((p) => p.group === g).sort((a, b) => at ? far(at, a) - far(at, b) : b.box[0] - a.box[0])[0]; Q.push(c); left.splice(left.indexOf(c), 1); } }
+    steps.push({ map: clip, photo: "pieces", secs: 0.6 + Q.length * PIECE + 4, title: "Each piece, judged alone",
       text: `We cut out ${Q.length} things and asked StreetCLIP about each one by itself. Lines join pieces that point to the same part of the world. ` +
         `Small pieces can mislead: ${groups[0][1].length} lean towards ${groups[0][0]}. The largest, the ${wide.what}, leans towards ${wide.regions[0][0] === "Caribbean" ? "the Caribbean" : wide.regions[0][0]} (${pct(wide.regions[0][1])}).`,
       list: groups.map((g, i) => [g[0], g[1].length, i]), note: "Pieces by the part of the world each one suggests alone. The combined answer uses the whole photo, not these pieces." }); }
@@ -150,24 +152,43 @@
       const X = x + u * w, Y = y + (1 - v) * h; on ? q.lineTo(X, Y) : q.moveTo(X, Y); on = true; const done = vals[i][0] > upto; last = [u, v]; if (done) break; }
     q.stroke(); q.setLineDash([]); if (last) { q.fillStyle = color; q.beginPath(); q.arc(x + last[0] * w, y + (1 - last[1]) * h, 2.4 / k, 0, 7); q.fill(); } }
 
-  // each piece alone
+  // the camera: which point of the photo is in the middle, and how close. It glides after its target
   const mid2 = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2];
-  const joins = (() => { if (!Q) return []; const out = []; // each piece is joined to the nearest earlier one of its group
-    Q.forEach((p, i) => { let best = null; for (let j = 0; j < i; j++) if (Q[j].group === p.group) { const a = mid2(p.box), b = mid2(Q[j].box), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (!best || d < best[1]) best = [j, d]; } if (best) out.push([i, best[0]]); }); return out; })();
-  function drawPieces(q, t) { const T = (i) => t - 0.5 - i * PIECE, now = Math.min(Q.length - 1, Math.floor((t - 0.5) / PIECE)), over = T(Q.length - 1) > PIECE + 0.3;
-    q.fillStyle = `rgba(0,0,0,${0.45 * ease(t / 0.5)})`; q.fillRect(0, 0, W, H); 
-    Q.forEach((p, i) => { if (T(i) <= 0) return; const [x, y, w, h] = p.box; q.save(); q.globalAlpha = ease(T(i) / 0.25) * (p.box[2] * p.box[3] > W * H / 12 ? 0.55 : 1); q.beginPath(); q.rect(x, y, w, h); q.clip(); q.drawImage(img, 0, 0, W, H); q.restore(); }); // a piece keeps its light
-    for (const [i, j] of joins) { const u = settle(T(i) / 0.5); if (T(i) <= 0) continue; const a = mid2(Q[i].box), b = mid2(Q[j].box); q.strokeStyle = HUES[Q[i].group % 5]; q.globalAlpha = 0.75; q.lineWidth = 1 / k; q.beginPath(); q.moveTo(...a); q.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); q.stroke(); }
-    const taken = [];
-    Q.forEach((p, i) => { if (T(i) <= 0) return; const [x, y, w, h] = p.box, c = HUES[p.group % 5], live = !over && i === now, g = (1 - settle(T(i) / 0.35)) * 10 / k, big = w * h > W * H / 12; q.globalAlpha = ease(T(i) / 0.15) * (big && !live ? 0.55 : 1);
-      q.strokeStyle = c; q.lineWidth = (live ? 2 : 1.1) / k; q.strokeRect(x - g, y - g, w + 2 * g, h + 2 * g); const [cx, cy] = mid2(p.box); q.fillStyle = c; q.fillRect(cx - 1.5 / k, cy - 1.5 / k, 3 / k, 3 / k);
-      const text = `${p.what} ${points(p.regions[0][1])}%`; q.font = `500 ${10 / k}px ${MONO}`; const tw = q.measureText(text).width + 6 / k, th = 13 / k; // a name only where there is room for it
-      for (const [X, Y] of [[x, y - th - 1 / k], [x, y + h + 1 / k], [x + w - tw, y - th - 1 / k], [x + 2 / k, y + 2 / k]]) { if (X < 2 || X + tw > W - 2 || Y < 2 || Y + th > H - STRIP()) continue; if (taken.some((o) => X < o[0] + o[2] && X + tw > o[0] && Y < o[1] + th && Y + th > o[1])) continue;
-        taken.push([X, Y, tw]); q.fillStyle = "rgba(8,10,12,.72)"; q.fillRect(X, Y, tw, th); say(q, text, X + 3 / k, Y + 10 / k, 10, c); break; } q.globalAlpha = 1; });
-    strip(q, ease(t / 0.5)); if (t > 0.5) { const p = Q[Math.max(0, now)], pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k; q.globalAlpha = ease((t - 0.5) / 0.3);
-      if (!over) { say(q, `${p.what}, alone`, pad, y1, 11, "#c9ced3"); say(q, `${p.regions[0][0]} ${points(p.regions[0][1])}%`, pad, y2, 13, HUES[p.group % 5], "left", 600); say(q, `${now + 1}/${Q.length}`, W - pad, y2, 11, "#c9ced3", "right"); }
-      else { const names = [...new Set(Q.map((p) => p.group))].sort((a, b) => a - b).slice(0, 2); names.forEach((g, i) => { const m = Q.filter((p) => p.group === g); say(q, `${m.length} ${m.length > 1 ? "pieces" : "piece"}: ${m[0].regions[0][0]}`, pad, i ? y2 : y1, 12, HUES[g % 5], "left", 600); }); }
-      q.globalAlpha = 1; } }
+  const cam3 = { x: W / 2, y: H / 2, z: 1 }, whole = { x: W / 2, y: H / 2, z: 1 };
+  const desk = () => { const z = 1 - 48 / (H * pc.clientWidth / W); return { x: W / 2, y: H / 2 / z, z }; }; // the whole photo, with room below for the readout
+  const near = (b) => { const z = Math.max(1.12, Math.min(2.5, 0.3 * W / Math.max(b[2], b[3] * 1.4))), hw = W / 2 / z, hh = H / 2 / z, m = mid2(b);
+    return { x: Math.max(hw, Math.min(W - hw, m[0])), y: Math.max(hh, Math.min(H - hh, m[1] + 0.12 * H / z)), z }; };
+  function target(kind, t) { if (kind === "pieces") return t < 0.4 ? whole : tour(t).over ? whole : near(Q[tour(t).i].box); return kind === "cover" ? desk() : whole; }
+  function moveCam(kind, t, dt) { const c = target(kind, t), f = still || dt > 1 ? 1 : 1 - Math.exp(-dt * 4.5); for (const d of ["x", "y", "z"]) cam3[d] += (c[d] - cam3[d]) * f; }
+
+  // each piece alone: one frame travels from piece to piece
+  const TRAVEL = 0.6; // share of a piece's time spent getting there
+  function tour(t) { const f = (t - 0.6) / PIECE, i = Math.max(0, Math.min(Q.length - 1, Math.floor(f))); return { i, u: clamp(f - i), over: f >= Q.length, since: t - 0.6 - Q.length * PIECE }; }
+  const arrive = (t, i) => t - 0.6 - (i + TRAVEL) * PIECE; // seconds since the frame settled on piece i
+  function outline(q, b, u) { const [x, y, w, h] = b, all = 2 * (w + h); q.setLineDash([all * u, all]); q.strokeRect(x, y, w, h); q.setLineDash([]); } // a box drawn round from its corner
+  let spots = null, spotsFor = 0; // where the names go once the camera has pulled back; worked out once per screen size
+  function names(q) { const kk = k / cam3.z; if (spots && Math.abs(spotsFor - kk) < 1e-6) return spots; spotsFor = kk; const taken = []; q.font = `500 ${10 / kk}px ${MONO}`;
+    return spots = Q.map((p) => { const [x, y, w, h] = p.box, text = `${p.what} ${points(p.regions[0][1])}%`, tw = q.measureText(text).width + 6 / kk, th = 13 / kk;
+      for (const [X, Y] of [[x, y - th - 2 / kk], [x, y + h + 2 / kk], [x + w - tw, y - th - 2 / kk], [x + w - tw, y + h + 2 / kk], [x + 2 / kk, y + 2 / kk]]) { if (X < 2 || X + tw > W - 2 || Y < 2 || Y + th > H - 46 / kk) continue;
+        if (taken.some((o) => X < o[0] + o[2] && X + tw > o[0] && Y < o[1] + th && Y + th > o[1])) continue; taken.push([X, Y, tw]); return { X, Y, tw, th, text }; }
+      return null; }); }
+
+  function drawPieces(q, t) { const T = tour(t), here = Q[T.i], from = T.i ? Q[T.i - 1] : null, go = ease(T.u / TRAVEL), wide = (p) => p.box[2] * p.box[3] > W * H / 12;
+    q.fillStyle = `rgba(6,8,10,${0.58 * ease(t / 0.8)})`; q.fillRect(0, 0, W, H);
+    Q.forEach((p, i) => { const a = ease(arrive(t, i) / 0.5 + 0.2); if (arrive(t, i) < -0.1) return; const [x, y, w, h] = p.box; q.save(); q.globalAlpha = a * (wide(p) ? 0.4 : 0.95); q.beginPath(); q.rect(x, y, w, h); q.clip(); q.drawImage(img, 0, 0, W, H); q.restore(); }); // what has been looked at stays lit
+    Q.forEach((p, i) => { const c = HUES[p.group % 5], prev = Q[i - 1], s = arrive(t, i); q.strokeStyle = c;
+      if (prev && prev.group === p.group && (i <= T.i || T.over)) { const u = i < T.i || T.over ? 1 : go, a = mid2(prev.box), b = mid2(p.box); q.globalAlpha = 0.8; q.lineWidth = 1.2 / k; q.beginPath(); q.moveTo(...a); q.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); q.stroke(); }
+      if (s > 0) { q.globalAlpha = wide(p) ? 0.5 : 0.95; q.lineWidth = 1.1 / k; outline(q, p.box, ease(s / 0.45)); const m = mid2(p.box); q.fillStyle = c; q.beginPath(); q.arc(m[0], m[1], 2 / k * settle(s / 0.3), 0, 7); q.fill(); } });
+    q.globalAlpha = 1;
+    const gone = T.over ? ease(T.since / 0.5) : 0; // the travelling frame, with hairlines across the photo
+    if (gone < 1 && t > 0.3) { const a = from ? from.box : [0, 0, W, H], b = here.box, L4 = a.map((v, e) => v + (b[e] - v) * go), pad = (5 + 7 * Math.sin(Math.PI * go)) / k, F = [L4[0] - pad, L4[1] - pad, L4[2] + 2 * pad, L4[3] + 2 * pad], m = mid2(F), al = (1 - gone) * ease((t - 0.3) / 0.4);
+      q.globalAlpha = 0.22 * al; q.strokeStyle = "#fff"; q.lineWidth = 0.8 / k; q.beginPath(); q.moveTo(0, m[1]); q.lineTo(F[0], m[1]); q.moveTo(F[0] + F[2], m[1]); q.lineTo(W, m[1]); q.moveTo(m[0], 0); q.lineTo(m[0], F[1]); q.moveTo(m[0], F[1] + F[3]); q.lineTo(m[0], H); q.stroke(); corners(q, ...F, al); }
+    if (T.over) { names(q).forEach((n, i) => { if (!n) return; const a = ease((T.since - 0.6 - i * 0.05) / 0.5); if (a <= 0) return; q.globalAlpha = 0.72 * a; q.fillStyle = "#080a0c"; q.fillRect(n.X, n.Y, n.tw, n.th); q.globalAlpha = a; say(q, n.text, n.X + 3 / k, n.Y + n.th * 0.77, 10, HUES[Q[i].group % 5]); }); } q.globalAlpha = 1; }
+  function hudPieces(q, t) { const T = tour(t), p = Q[T.i], pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k; strip(q, ease(t / 0.6)); if (t < 0.6) return;
+    if (!T.over) { const s = clamp((T.u - TRAVEL * 0.6) / 0.4), a = ease(T.u / 0.3); q.globalAlpha = a; say(q, `${p.what}, alone`, pad, y1, 11, "#c9ced3"); if (s > 0) { q.globalAlpha = ease(s * 2); say(q, `${p.regions[0][0]} ${Math.round(points(p.regions[0][1]) * settle(s))}%`, pad, y2, 13, HUES[p.group % 5], "left", 600); }
+      const x0 = W - pad - Q.length * 7 / k; Q.forEach((o, i) => { q.globalAlpha = i <= T.i ? 1 : 0.25; q.fillStyle = i <= T.i ? HUES[o.group % 5] : "#fff"; q.fillRect(x0 + i * 7 / k, y2 - 7 / k, 4 / k, 7 / k); }); }
+    else [...new Set(Q.map((p) => p.group))].slice(0, 2).forEach((g, i) => { const m = Q.filter((p) => p.group === g); q.globalAlpha = ease((T.since - 0.2 - 0.2 * i) / 0.5); say(q, `${m.length} ${m.length > 1 ? "pieces" : "piece"}: ${m[0].regions[0][0]}`, pad, i ? y2 : y1, 12, HUES[g % 5], "left", 600); });
+    q.globalAlpha = 1; }
 
   // the photo uncovered bit by bit
   const M = document.createElement("canvas"), rankOf = V ? new Uint8Array(V.rank.length / 2).map((v, i) => parseInt(V.rank.substr(2 * i, 2), 16)) : null, tiles = [];
@@ -178,6 +199,8 @@
   function drawReveal(q, t) { const u = clamp((t - 0.7) / REVEAL), s = u ** 2.3, end = ease((t - REVEAL - 1) / 0.8), shown = end > 0 ? V.shares[enough] + (1 - V.shares[enough]) * (1 - end) : s; // at the end, back to what was enough
     mask(shown, 235 - 75 * end); q.globalAlpha = ease(t / 0.5); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = "high"; q.drawImage(M, 0, 0, W, H); q.globalAlpha = 1;
     if (!end) for (const [x, y, w, h, at] of tiles) { const age = (s - at) / Math.max(0.03, s * 0.16); if (at > s && at < s + 0.02 + 0.05 * s && u > 0) { q.strokeStyle = "rgba(255,180,84,.35)"; q.lineWidth = 0.8 / k; q.strokeRect(x, y, w, h); } else if (age >= 0 && age < 1 && u < 1) { q.strokeStyle = `rgba(255,180,84,${0.9 * (1 - age)})`; q.lineWidth = 1 / k; q.strokeRect(x, y, w, h); } }
+  }
+  function hudReveal(q, t) { const s = clamp((t - 0.7) / REVEAL) ** 2.3, end = ease((t - REVEAL - 1) / 0.8);
     strip(q, ease(t / 0.5)); const pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, gw = Math.min(W * 0.36, 210 / k), gx = W - pad - gw, gy = H - 38 / k, gh = 28 / k, good = (v) => side === "left" ? v : 1 - v, at = end > 0.5 ? V.shares[enough] : s;
     q.globalAlpha = ease(t / 0.6); say(q, `${pct(at)} of the photo showing`, pad, y1, 11, "#c9ced3"); say(q, `drives on the ${side} ${points(good(reading(V.shares, V.left, at)))}%`, pad, y2, 13, "#ffb454", "left", 600);
     q.strokeStyle = "rgba(255,255,255,.22)"; q.lineWidth = 1 / k; q.beginPath(); q.moveTo(gx, gy + gh / 2); q.lineTo(gx + gw, gy + gh / 2); q.stroke(); // the 50% line
@@ -186,17 +209,27 @@
   // one place hidden at a time
   const down = K ? K.tested / K.across : 1, placeOf = (i) => [i % K.across * (W - BOX) / (K.across - 1), Math.floor(i / K.across) * (H - BOX) / (down - 1)];
   const order = K ? K.sure.map((v, i) => { const r = Math.floor(i / K.across), c = i % K.across; return r * K.across + (r % 2 ? K.across - 1 - c : c); }) : []; // there and back, so the square never jumps
-  const ORANGE = [255, 122, 60];
-  function drawCover(q, t) { t -= 0.5; const n = K.tested, f = clamp(t / SWEEP) * n, i = Math.min(n - 1, Math.floor(f)), done = t >= SWEEP, cw = (W - BOX) / (K.across - 1), ch = (H - BOX) / (down - 1), after = ease((t - SWEEP) / 0.7), most = Math.max(...K.sure.map((v) => K.whole - v));
-    q.fillStyle = `rgba(8,10,12,${0.5 * ease((t + 0.5) / 0.5)})`; q.fillRect(0, 0, W, H);
-    for (let m = 0; m < Math.min(n, Math.floor(f) + (done ? 1 : 0)); m++) { const j = order[m], loss = clamp((K.whole - K.sure[j]) / most), [x, y] = placeOf(j).map((v, e) => v + (BOX - (e ? ch : cw)) / 2), z = 0.18 + 0.72 * loss, born = clamp((f - m) / 3); // a cell's size and strength: the certainty lost there
-      q.fillStyle = `rgba(${ORANGE},${(0.12 + 0.6 * loss) * born})`; q.fillRect(x + cw * (1 - z) / 2, y + ch * (1 - z) / 2, cw * z, ch * z); q.strokeStyle = `rgba(${ORANGE},${0.25 * born})`; q.lineWidth = 0.7 / k; q.strokeRect(x + 1 / k, y + 1 / k, cw - 2 / k, ch - 2 / k); }
-    if (t > 0 && after < 1) { const a = placeOf(order[i]), b = placeOf(order[Math.min(n - 1, i + 1)]), g = f - i, x = a[0] + (b[0] - a[0]) * g, y = a[1] + (b[1] - a[1]) * g; q.globalAlpha = (1 - after) * ease(t / 0.3); q.fillStyle = "rgba(138,138,138,.92)"; q.fillRect(x, y, BOX, BOX); q.strokeStyle = "#fff"; q.lineWidth = 1.5 / k; q.strokeRect(x, y, BOX, BOX); q.globalAlpha = 1; }
-    if (after > 0) { const [x, y, a, b] = K.square, m = 3 / k; corners(q, x + m, y + m, a - 2 * m, b - 2 * m, after); label(q, x + 8 / k, y + 2 / k, "what the image models see", after); }
-    strip(q, ease((t + 0.5) / 0.5)); const pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, gw = Math.min(W * 0.36, 210 / k), gx = W - pad - gw, gy = H - 38 / k, gh = 28 / k, j = order[Math.floor(i / 3) * 3], low = Math.min(...K.sure);
-    if (t > 0) { q.globalAlpha = ease(t / 0.3); say(q, done ? `${n} places tested` : `place ${i + 1} of ${n} hidden`, pad, y1, 11, "#c9ced3");
-      say(q, done ? `${D.answer} ${points(K.whole)}% → ${points(low)}% at worst` : `${K.names[K.first[j]]} leads · ${D.answer} ${points(K.sure[j])}%`, pad, y2, 12.5, done ? "#fff" : K.names[K.first[j]] === D.answer ? "#fff" : "#ff9a66", "left", 600);
-      if (W * k > 480) trace(q, gx, gy, gw, gh, order.map((o, m) => [m / (n - 1), K.sure[o] / 0.8]), f / n, "#ff7a3c"); q.globalAlpha = 1; } }
+  const run = (t) => { const f = clamp((t - 0.7) / SWEEP) * (K.tested - 1), i = Math.min(K.tested - 2, Math.floor(f)); return { f, g: f - i, a: order[i], b: order[i + 1], done: t - 0.7 >= SWEEP, after: ease((t - 0.7 - SWEEP) / 0.8) }; };
+  const between = (R, v) => v(R.a) + (v(R.b) - v(R.a)) * R.g, sureAt = (R) => between(R, (j) => K.sure[j]), lossOf = (v) => clamp((K.whole - v) / K.whole);
+  const tone = (l, a) => `rgba(255,${Math.round(236 - 122 * l)},${Math.round(224 - 170 * l)},${a})`; // white: nothing lost; orange: much lost
+  function drawCover(q, t) { const R = run(t), amp = (H - BOX) / (down - 1) * 1.7, at = [0, 1].map((e) => between(R, (j) => placeOf(j)[e])), now = Math.floor(R.a / K.across), X = (c) => placeOf(c)[0] + BOX / 2, lossAt = (j) => lossOf(K.sure[j]);
+    q.fillStyle = `rgba(6,8,10,${0.62 * ease(t / 0.7)})`; q.fillRect(0, 0, W, H);
+    if (t > 0.7) for (let r = 0; r < down; r++) { // one line per row of tests, dipping where certainty was lost; the square draws it as it goes
+      const y = placeOf(r * K.across)[1] + BOX / 2 - amp * 0.4, back = r % 2, head = at[0] + BOX / 2, on = R.done || r < now ? 1 : r === now ? 0.5 : 0; if (!on) continue;
+      const lo = on === 1 || !back ? X(0) : head, hi = on === 1 || back ? X(K.across - 1) : head, pts = [];
+      for (let c = 0; c < K.across; c++) for (let m = 0; m < (c < K.across - 1 ? 5 : 1); m++) { const f = m / 5, x = X(c) + (f ? (X(c + 1) - X(c)) * f : 0); if (x < lo - 0.5 || x > hi + 0.5) continue; const l0 = lossAt(r * K.across + c), l1 = f ? lossAt(r * K.across + c + 1) : l0, l = l0 + (l1 - l0) * f * f * (3 - 2 * f); pts.push([x, y + l * amp, l]); }
+      if (on === 0.5) { const l = lossOf(sureAt(R)), p = [head, y + l * amp, l]; back ? pts.unshift(p) : pts.push(p); }
+      if (pts.length < 2) continue; const g = q.createLinearGradient(0, y, 0, y + amp); g.addColorStop(0, "rgba(255,122,60,.02)"); g.addColorStop(1, "rgba(255,122,60,.34)"); q.fillStyle = g; q.beginPath(); q.moveTo(pts[0][0], y); pts.forEach((p) => q.lineTo(p[0], p[1])); q.lineTo(pts[pts.length - 1][0], y); q.fill();
+      q.lineWidth = 1.6 / k; q.lineCap = "round"; for (let i = 1; i < pts.length; i++) { q.strokeStyle = tone((pts[i][2] + pts[i - 1][2]) / 2, 0.95); q.beginPath(); q.moveTo(pts[i - 1][0], pts[i - 1][1]); q.lineTo(pts[i][0], pts[i][1]); q.stroke(); } }
+    if (R.after < 1) { const [x, y] = at, l = lossOf(sureAt(R)); q.globalAlpha = ease((t - 0.2) / 0.5) * (1 - R.after); q.fillStyle = "rgba(20,23,26,.88)"; q.fillRect(x, y, BOX, BOX); q.strokeStyle = tone(l, 1); q.lineWidth = 1.5 / k; q.strokeRect(x, y, BOX, BOX);
+      if (t > 0.7) say(q, `${points(sureAt(R))}%`, x + BOX / 2, y + BOX / 2 + 4.5 / k, 12, tone(l, 1), "center", 600); q.globalAlpha = 1; }
+    if (R.after > 0) { const [x, y, a, b] = K.square, m = 3 / k, o = settle((t - 0.7 - SWEEP) / 1.2), X0 = x * o, A = W - (W - a) * o; q.globalAlpha = 0.5 * R.after; q.fillStyle = "#06080a"; q.fillRect(0, 0, X0, H); q.fillRect(X0 + A, 0, W - X0 - A, H); q.globalAlpha = 1;
+      corners(q, X0 + m, y + m, A - 2 * m, b - 2 * m, R.after); label(q, X0 + 8 / k, y + 4 / k, "what the image models see", ease((t - 1.5 - SWEEP) / 0.4)); } }
+  function hudCover(q, t) { const R = run(t), pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, j = R.g < 0.5 ? R.a : R.b, low = Math.min(...K.sure), now = chances(t), lead = now ? K.live.names[now.indexOf(Math.max(...now))] : K.names[K.first[j]]; strip(q, ease(t / 0.5)); if (t < 0.7) return; q.globalAlpha = ease((t - 0.7) / 0.3);
+    say(q, R.done ? `${K.tested} places hidden, one at a time` : `hiding place ${Math.round(R.f) + 1} of ${K.tested}`, pad, y1, 11, "#c9ced3");
+    say(q, R.done ? `sure of ${D.answer}: ${points(K.whole)}% \u2192 ${points(low)}% at worst` : `${lead} leads`, pad, y2, 12.5, R.done || lead === D.answer ? "#fff" : "#ff9a66", "left", 600); q.globalAlpha = 1; }
+  // the countries' chances at this moment of the test, for the bars and the globe; null when nothing is hidden
+  function chances(t) { if (!K || !K.live || t < 0.7) return null; const R = run(t), P = K.live.p; if (R.after >= 1) return null; const on = ease((t - 0.7) / 0.4) * (1 - R.after); return P[0].map((v, c) => v + (between(R, (j) => P[j + 1][c]) - v) * on); }
 
   function overlay(q, kind, t) { // everything on top of the photo; t: seconds into the step
     if (kind === "patches") { const edge = 90, x = (W + edge) * ease(t / 2.4); q.imageSmoothingEnabled = false; q.globalAlpha = 0.72; q.drawImage(P, 0, 0, W, H); q.globalAlpha = 1; q.imageSmoothingEnabled = true;
@@ -207,10 +240,12 @@
     if (kind === "reveal") drawReveal(q, t);
     if (kind === "cover") drawCover(q, t);
   }
-  function layer(kind, t, a) { if (kind === "plain" || a <= 0) return; l2.globalAlpha = 1; l2.clearRect(0, 0, W, H); overlay(l2, kind, t);
+  const huds = { pieces: hudPieces, reveal: hudReveal, cover: hudCover };
+  function scene(q, paint) { const c = cam3, k0 = k; q.save(); q.translate(W / 2 - c.x * c.z, H / 2 - c.y * c.z); q.scale(c.z, c.z); k *= c.z; paint(); k = k0; q.restore(); } // lines and labels keep their size at any zoom
+  function layer(kind, t, a) { if (kind === "plain" || a <= 0) return; l2.globalAlpha = 1; l2.clearRect(0, 0, W, H); l2.save(); scene(l2, () => { l2.beginPath(); l2.rect(0, 0, W, H); l2.clip(); overlay(l2, kind, t); }); l2.restore(); if (huds[kind]) huds[kind](l2, t);
     p2.globalAlpha = a; p2.drawImage(L, 0, 0, W, H); p2.globalAlpha = 1; }
   function drawPhoto(kind, t, was, wasT) { // the last step's marks fade out as this one's fade in
-    p2.drawImage(img, 0, 0, W, H); if (was) layer(was, wasT, 1 - ease(t / 0.5)); layer(kind, t, 1); }
+    p2.fillStyle = "#0b0d0f"; p2.fillRect(0, 0, W, H); scene(p2, () => p2.drawImage(img, 0, 0, W, H)); if (was) layer(was, wasT, 1 - ease(t / 0.5)); layer(kind, t, 1); }
 
   // ---------- the globe ----------
   const G = Globe($("globe"), D.land, D.rings, css), spot = [D.lon, D.lat];
@@ -228,15 +263,23 @@
     if (i !== at) { was = steps[at].photo; wasT = still ? 99 : (performance.now() - t0) / 1000; }
     at = i; to = goal(steps[i]); from = steps[i].map && cur.zoom < 1 ? { ...cur, full: to.full } : cur; t0 = performance.now(); const s = steps[i];
     $("title").textContent = s.title; $("text").textContent = s.text;
-    $("list").innerHTML = s.list ? s.list.map(([n, c, g]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * c / s.list[0][1]}%;background:${HUES[g % 5]}"></div></span><span class="v">${c}</span></div>`).join("") + `<div class="small">${s.note}</div>` : s.map ? s.map.top.map(([n, p]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * p / s.map.top[0][1]}%"></div></span><span class="v">${pct(p)}</span></div>`).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
+    if (s.photo === "cover" && K.live) $("list").innerHTML = liveRows.map((c) => `<div class="row live"><span class="n">${K.live.names[c]}</span><span><div class="bar" style="width:${100 * K.live.p[0][c] / Math.max(...K.live.p[0])}%"></div></span><span class="v"></span></div>`).join("") + '<div class="small">Live: how the countries compare in each test. On the globe, every hexagon moves with its country.</div>';
+    else $("list").innerHTML = s.list ? s.list.map(([n, c, g]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * c / s.list[0][1]}%;background:${HUES[g % 5]}"></div></span><span class="v">${c}</span></div>`).join("") + `<div class="small">${s.note}</div>` : s.map ? s.map.top.map(([n, p]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * p / s.map.top[0][1]}%"></div></span><span class="v">${pct(p)}</span></div>`).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
     [...$("dots").children].forEach((d, j) => { d.className = j <= i ? "on" : ""; d.toggleAttribute("aria-current", j === i); });
     $("back").disabled = !i; $("next").disabled = i === steps.length - 1; wake();
   }
-  function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000; if (fresh) fit();
+  let seen = 0, moving = false;
+  function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000, clock = performance.now(); if (fresh) fit(); moveCam(steps[at].photo, t, (clock - seen) / 1000); seen = clock;
     if (t < 20) drawPhoto(steps[at].photo, t, was, wasT); else if (fresh || still) drawPhoto(steps[at].photo, t);
-    if (t < 2 || fresh || still) { cur = G.blend(from, to, ease(t / 1.8)); G.draw(cur); } fresh = false; // a globe at rest is not redrawn
+    if (t < 2 || fresh || still) { cur = G.blend(from, to, ease(t / 1.8)); G.draw(cur); }
+    const live = steps[at].photo === "cover" ? chances(t) : null; if (live || (moving && steps[at].photo === "cover")) react(live); moving = !!live; fresh = false; // a globe at rest is not redrawn
     if (playing && (performance.now() - t0) / 1000 > (steps[at].secs || 4)) { if (at < steps.length - 1) return show(at + 1); set(false); }
     if (t < 20 || playing) wake(); }
+  const liveRows = K && K.live ? K.live.names.map((n, i) => i).slice(0, 5) : [];
+  function react(live) { // the globe and the bars follow the test: every hexagon rises or sinks with its country
+    const L5 = K.live, p = live || L5.p[0], top = Math.max(...p, 0.01), rows = $("list").children;
+    G.draw({ ...cur, h: cur.h.map((v, i) => L5.own[i] < 0 ? v : v * p[L5.own[i]] / Math.max(1e-4, L5.p[0][L5.own[i]])) });
+    liveRows.forEach((c, i) => { rows[i].children[1].firstChild.style.width = `${100 * p[c] / top}%`; }); }
   const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
   function set(p) { playing = p; $("play").textContent = p ? "Pause" : at === steps.length - 1 ? "Replay" : "Play"; if (p) { was = null; t0 = performance.now(); from = cur; wake(); } }
   $("play").onclick = () => { if (!playing && at === steps.length - 1) show(0); set(!playing); };

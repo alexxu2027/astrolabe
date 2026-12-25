@@ -169,6 +169,13 @@ def main() -> None:
         first = [names.index(country_name(str(z["codes"][k]))) for k in now]
         cover |= {"across": len(np.unique(z["boxes"][:, 0])), "whole": round(float(z["sure"][0]), 3), "names": names, "first": first,
                   "sure": z["sure"][1 + j:1 + j + n].round(3).tolist()}
+        # how each country's chance moved in every test, and which country each hexagon belongs to, so the globe can follow
+        runs = z["countries"][[0, *range(1 + j, 1 + j + n)]]
+        most = np.argsort(-runs.max(0))[:16]
+        codes = [str(z["codes"][k]) for k in most]
+        own = [[k for k, c in enumerate(codes) if h in cells[c]] for h in index]
+        cover["live"] = {"names": [country_name(c) for c in codes], "p": runs[:, most].round(3).tolist(),
+                         "own": [max(o, key=lambda k: runs[0, most[k]]) if o else -1 for o in own]}
     data = {
         "size": list(im.size), "credit": info["credit"], "country": country_name(info["true"]), "lat": float(row["latitude"]),
         "lon": float(row["longitude"]), "answer": country_name(info["answer"]), "sure": round(sure, 3),
