@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+EVERYDAY_BELOW = 0.1  # the road-photo switch under this: clearly an everyday photo (docs/plan_views_everyday.md)
+
 
 def views(im: Image.Image) -> list[Image.Image]:
     """The middle square, then the squares at the two ends: left and right, or top and bottom."""

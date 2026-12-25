@@ -4,6 +4,7 @@ Writes data/blurred/views/<model>_<set>.npz, one file at a time, and skips files
 more for the middle view, so that both sides of the comparison have the same number of draws.
 
 Usage: python scripts/gpu.py -- python scripts/view_candidates.py [--limit 8 --out some/folder]
+       --half test   the test photos that are clearly everyday photos (docs/plan_views_everyday.md), to views_test/
 """
 
 import argparse
@@ -17,7 +18,7 @@ from tqdm import tqdm
 
 from astrolabe.datasets import BLURRED, DATASETS, Photos, get
 from astrolabe.halves import tune_mask
-from astrolabe.views import views
+from astrolabe.views import EVERYDAY_BELOW, views
 
 MODELS = ("streetclip", "plonk", "plonk_yfcc", "osv5m_baseline", "geoclip")
 
@@ -50,8 +51,10 @@ def run(name: str, model, rows: pd.DataFrame, photos: Photos) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--out", type=Path, default=BLURRED / "views")
+    ap.add_argument("--half", choices=("tune", "test"), default="tune")
+    ap.add_argument("--out", type=Path)
     a = ap.parse_args()
+    a.out = a.out or BLURRED / ("views" if a.half == "tune" else "views_test")
     a.out.mkdir(parents=True, exist_ok=True)
     for name in MODELS:
         todo = [d for d in DATASETS if not (a.out / f"{name}_{d}.npz").exists()]
@@ -65,7 +68,11 @@ def main() -> None:
         for d in todo:
             ds, t = get(d), time.time()
             s = pd.read_csv(ds.sample, dtype={"id": str}, keep_default_na=False)
-            rows = s[tune_mask(s)].head(a.limit) if a.limit else s[tune_mask(s)]
+            rows = s[tune_mask(s)]
+            if a.half == "test":
+                f = pd.read_csv(BLURRED / f"fused_scores_{d}.csv", dtype={"id": str}, keep_default_na=False).query("half == 'test'")
+                rows = s[~tune_mask(s) & s["id"].isin(f["id"][f["road_like"] < EVERYDAY_BELOW])]
+            rows = rows.head(a.limit) if a.limit else rows
             out, part = run(name, model, rows, Photos(ds)), a.out / f"{name}_{d}.part.npz"
             np.savez_compressed(part, ids=rows["id"].to_numpy(dtype=str), **out)
             part.replace(a.out / f"{name}_{d}.npz")
