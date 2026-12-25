@@ -2,9 +2,8 @@
 
 Reads the evidence maps of scripts/evidence.py and rebuilds the published map from the saved candidates: first the own
 maps of the three image models that count most, then all image models combined, then the driving side added. (Adding the
-image models one at a time would mislead: one alone, at its small weight, leaves a nearly flat map.) A bracket is only
-made where hiding that part with a grey and with a blurred square both moved the answer the same way, by more than the
-jitter does.
+image models one at a time would mislead: one alone, at its small weight, leaves a nearly flat map.) See cover_test for
+when a part of the photo gets a bracket.
 
 Writes site/explainer/data.js and photo.jpg. Not published: GitHub Pages stays off until Alex says so.
 
@@ -17,9 +16,8 @@ import json
 import h3
 import numpy as np
 import pandas as pd
-import shapely
 
-from astrolabe.borders import COUNTRIES, Borders
+from astrolabe.borders import Borders, outlines
 from astrolabe.calibrate import corrected
 from astrolabe.countries import country_name
 from astrolabe.datasets import BLURRED, CANDIDATES, ROOT, Photos, get
@@ -33,37 +31,43 @@ NAMES = {"plonk": "PLONK (road)", "osv5m_baseline": "OSV-5M baseline", "streetcl
 MOST = 260  # hexagons kept per step
 
 
-def land() -> list:
-    """Coarse country outlines for the globe: [lon, lat, lon, lat, ...] per piece, small islands left out."""
-    out = []
-    for f in json.loads(COUNTRIES.read_text(encoding="utf-8"))["features"]:
-        g = shapely.geometry.shape(f["geometry"])
-        if g.area < 0.15:
-            continue
-        g = g.simplify(0.25)
-        for p in getattr(g, "geoms", [g]):
-            if len(p.exterior.coords) > 3:
-                out.append(np.round(np.array(p.exterior.coords)[:, :2], 1).ravel().tolist())
-    return out
+def cover_test(z, size) -> dict | None:
+    """What hiding one square at a time did to the certainty in the answer.
 
-
-def brackets(z, most: int = 5) -> list[dict]:
-    """The places whose hiding moved the certainty in the answer, both ways of hiding agreeing, beyond chance."""
+    The image models only see the middle square of a photo, and there any square hurts. So a place is marked only if it
+    matters more, or less, than a typical one: the grey and the blurred test must agree on the pattern that is left
+    (better than 95% of the same pattern shifted about), and the place must differ by more than the jitter in both.
+    """
     b, sure, j = z["boxes"], z["sure"], int(z["jitter"])
     n = len(b)
     if n < 10 or j < 8:
-        return []
-    noise = float(np.abs(sure[1:1 + j] - sure[0]).max())
+        return None
+    w, h = size
+    s = min(w, h)
+    left, top = (w - s) / 2, (h - s) / 2
+    seen = (b[:, 0] + b[:, 2] > left) & (b[:, 0] < left + s) & (b[:, 1] + b[:, 3] > top) & (b[:, 1] < top + s)
     grey, soft = (sure[1 + j + k * n:1 + j + (k + 1) * n] - sure[0] for k in (0, 1))
-    both = np.where(np.sign(grey) == np.sign(soft), np.sign(grey) * np.minimum(abs(grey), abs(soft)), 0)
-    out = []
-    for i in np.argsort(-abs(both)):
-        if abs(both[i]) <= noise or len(out) == most:
-            break
-        x, y, w, h = (int(v) for v in b[i])
-        if all(abs(x - o["box"][0]) >= w * 0.8 or abs(y - o["box"][1]) >= h * 0.8 for o in out):
-            out.append({"box": [x, y, w, h], "change": round(float(both[i]), 3)})
-    return out
+    noise = float(np.abs(sure[1:1 + j] - sure[0]).max())
+    eg, es = grey - np.median(grey[seen]), soft - np.median(soft[seen])
+    rows, cols = len(np.unique(b[seen, 1])), len(np.unique(b[seen, 0]))
+    g, e = eg[seen].reshape(rows, cols), es[seen].reshape(rows, cols)
+    agree = lambda q: float(np.corrcoef(q.ravel(), e.ravel())[0, 1])
+    shifted = [agree(np.roll(g, (y, x), (0, 1))) for y in range(rows) for x in range(cols) if x or y]
+    chance = float(np.mean(np.array(shifted) >= agree(g)))
+    marks = []
+    if chance < 0.05:
+        both = np.where(np.sign(eg) == np.sign(es), np.sign(eg) * np.minimum(abs(eg), abs(es)), 0) * seen
+        for i in np.argsort(-abs(both)):
+            if abs(both[i]) <= noise or len(marks) == 5:
+                break
+            x, y, bw, bh = (int(v) for v in b[i])
+            if all(abs(x - o["box"][0]) >= bw * 0.8 or abs(y - o["box"][1]) >= bh * 0.8 for o in marks):
+                marks.append({"box": [x, y, bw, bh], "change": round(float(both[i]), 3)})
+    drops = -np.concatenate([grey[seen], soft[seen]])
+    edge = float(np.abs(np.concatenate([grey[~seen], soft[~seen]])).max()) if (~seen).any() else None
+    return {"tested": n, "low": round(float(np.quantile(drops, 0.05)), 3), "high": round(float(np.quantile(drops, 0.95)), 3),
+            "edge": edge and round(edge, 4), "square": [left, top, s, s], "agree": round(agree(g), 2), "chance": round(chance, 2),
+            "marks": marks}
 
 
 def main() -> None:
@@ -132,7 +136,7 @@ def main() -> None:
     im.save(OUT / "photo.jpg", quality=88)
     rgb = (z["patches"] * 255).round().astype(int)
     again = np.array(info["sure_256"])
-    marks = brackets(z)
+    cover = cover_test(z, im.size)
     data = {
         "size": list(im.size), "credit": info["credit"], "country": country_name(info["true"]), "lat": float(row["latitude"]),
         "lon": float(row["longitude"]), "answer": country_name(info["answer"]), "sure": round(sure, 3),
@@ -141,14 +145,14 @@ def main() -> None:
         "p_left": round(float(side["p_left"]), 3), "road": round(road, 3),
         "patches": {"rows": rgb.shape[0], "cols": rgb.shape[1], "hex": "".join(f"{v:02x}" for v in rgb.ravel())},
         "cam": (z["cam"] / max(float(z["cam"].max()), 1e-9)).round(2).tolist(),
-        "brackets": marks, "tested": len(z["boxes"]), "jitter": int(z["jitter"]),
+        "cover": cover,
         "steps": steps, "rings": [np.round(np.array(h3.cell_to_boundary(c))[:, ::-1], 2).ravel().tolist() for c in index],
-        "land": land(),
+        "land": outlines(),
     }
     f = OUT / "data.js"
     f.write_text("window.EXPLAINER = " + json.dumps(data, separators=(",", ":")) + ";\n", encoding="utf-8", newline="\n")
     print(f"wrote {f.relative_to(ROOT)} ({f.stat().st_size / 1e6:.2f} MB), {len(index)} hexagons, {len(data['land'])} outlines")
-    print(f"brackets: {marks}")
+    print(f"cover test: {cover}")
     for s in steps:
         print(f"{s.get('name', s['kind']):16s} {s['top'][:3]}")
     print(f"answer {data['answer']} {sure:.1%}, repeated {data['again']}")

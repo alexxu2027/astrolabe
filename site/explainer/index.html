@@ -44,6 +44,7 @@
   <footer class="small" id="foot"></footer>
 </main>
 <script src="data.js"></script>
+<script src="../globe.js"></script>
 <script>
 (function () {
   const D = window.EXPLAINER, $ = (i) => document.getElementById(i), css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -63,10 +64,12 @@
     text: `Five image models are combined, each counting as much as it has earned on road photos. Places that several of them find likely rise; places only one likes sink. ${images.top[0][0]} now has ${pct(images.top[0][1])}.` });
   steps.push({ map: all, photo: "cam", secs: 7, title: `Traffic drives on the ${side}`,
     text: `Our own model is ${pct(sideP)} sure of that. The glow shows roughly which parts of the photo it used. Countries that drive on the other side sink, and ${all.top[0][0]} goes from ${pct(share(images, all.top[0][0]))} to ${pct(all.top[0][1])}.` });
-  if (D.tested >= 10) steps.push({ map: all, photo: "cover", secs: 10, title: "Which parts mattered?",
-    text: `A square hides one part of the photo at a time, ${D.tested} places in all, and everything is run again. ` + (D.brackets.length ?
-      "A bracket marks a part whose hiding changed the certainty by more than chance does, whether it was hidden with grey or with blur." :
-      "No single part changed the certainty by more than chance does, so nothing is marked: the answer rests on the whole scene.") });
+  const K = D.cover, points = (x) => Math.round(100 * x);
+  if (K) steps.push({ map: all, photo: "cover", secs: 10, title: K.marks.length ? "Which parts mattered most?" : "No single spot gives it away",
+    text: `A square hides one part of the photo at a time, ${K.tested} places in all, and everything is run again. ` +
+      (K.low > 0 ? `Hiding any part of the middle costs about ${points(K.low)} to ${points(K.high)} points of certainty. ` : "") +
+      (K.marks.length ? "The brackets mark places that mattered more, or less, than a typical one." : "No spot reliably mattered more than the others, so the answer rests on the whole scene.") +
+      (K.edge !== null && K.edge < 0.01 ? " Hiding the sides changed almost nothing, because the image models only look at the middle square." : "") });
   const word = D.sure >= 0.9 ? "Confident" : D.sure >= 0.7 ? "Fairly sure" : "Not sure";
   steps.push({ map: all, photo: "plain", truth: true, secs: 8, title: `${word}: ${D.answer}, ${pct(D.sure)}`,
     text: `The photo was taken in ${D.country}. The map alone gives ${pct(all.top[0][1])}; the published certainty is corrected for how often answers like this turned out right.` +
@@ -109,45 +112,17 @@
       links(camBoxes.map((b) => b.box), ease(t - 1.4)); camBoxes.forEach((b, i) => bracket(...b.box, i ? "" : `drives on the ${side}, ${pct(sideP)}`, ease((t - 0.8 - 0.3 * i) * 2))); }
     if (kind === "cover") { const sweep = 4.5, w = 96;
       if (t < sweep) { const f = t / sweep * 5, r = Math.floor(f), u = f - r, x = (r % 2 ? 1 - u : u) * (W - w), y = r / 4 * (H - w); p2.fillStyle = "#8a8a8a"; p2.fillRect(x, y, w, w); bracket(x, y, w, w, "hidden", 1); }
-      else { links(D.brackets.map((b) => b.box), ease(t - sweep - 1)); D.brackets.forEach((b, i) => bracket(...b.box, `${b.change < 0 ? "−" : "+"}${Math.abs(100 * b.change).toFixed(0)} points`, ease((t - sweep - 0.3 * i) * 2))); } }
+      else { const [x, y, a, b] = K.square; p2.fillStyle = `rgba(0,0,0,${0.55 * ease(t - sweep)})`; p2.fillRect(0, 0, x, H); p2.fillRect(x + a, 0, W - x - a, H); p2.fillRect(x, 0, a, y); p2.fillRect(x, y + b, a, H - y - b);
+        bracket(x, y, a, b, "", ease(t - sweep)); if (K.marks.length) links(K.marks.map((b) => b.box), ease(t - sweep - 1)); K.marks.forEach((b, i) => bracket(...b.box, `${b.change < 0 ? "−" : "+"}${Math.abs(100 * b.change).toFixed(0)} points against a typical spot`, ease((t - sweep - 0.3 * i) * 2))); } }
   }
 
   // ---------- the globe ----------
-  const gc = $("globe"), g2 = gc.getContext("2d"), rad = Math.PI / 180;
-  const xyz = (lon, lat) => [Math.cos(lat * rad) * Math.cos(lon * rad), Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad)];
-  const line = (a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(xyz(a[i], a[i + 1])); return o; };
-  const land = D.land.map(line), hexes = D.rings.map((r) => { const q = line(r), m = [0, 1, 2].map((k) => q.reduce((s, p) => s + p[k], 0) / q.length), n = Math.hypot(...m); return { q, m: m.map((v) => v / n) }; });
-  const TILT = 38, heights = (s) => { const h = new Float32Array(hexes.length); if (s) for (let i = 0; i < s.cells.length; i += 2) h[s.cells[i]] = s.cells[i + 1]; return h; };
-  let cur = { h: heights(null), lat: 12, lon: -40, zoom: 0.95, truth: 0, full: 1 }, from = cur, to = cur;
-  function goal(st) { if (!st.map) return { h: heights(null), lat: 12, lon: -40, zoom: 0.95, truth: 0, full: 1 };
-    return { h: heights(st.map), lat: st.map.best[0], lon: st.map.best[1], zoom: st.map.kind === "alone" ? 2.1 : 3.4, truth: st.truth ? 1 : 0,
+  const G = Globe($("globe"), D.land, D.rings, css), spot = [D.lon, D.lat];
+  const heights = (s) => { const h = new Float32Array(D.rings.length); for (let i = 0; i < s.cells.length; i += 2) h[s.cells[i]] = s.cells[i + 1]; return h; };
+  let cur = { ...G.empty(), spot }, from = cur, to = cur;
+  function goal(st) { if (!st.map) return { ...G.empty(), spot };
+    return { h: heights(st.map), spot, lat: st.map.best[0], lon: st.map.best[1], zoom: st.map.kind === "alone" ? 2.1 : 3.4, truth: st.truth ? 1 : 0,
       full: Math.max(...(st.map.kind === "alone" ? st.map : all).cells.filter((x, i) => i % 2)) }; } // the combined maps share one scale
-  function drawGlobe(v) {
-    const r = gc.parentElement.getBoundingClientRect(), k = window.devicePixelRatio || 1, w = r.width, h = r.height;
-    if (gc.width !== Math.round(w * k) || gc.height !== Math.round(h * k)) { gc.width = Math.round(w * k); gc.height = Math.round(h * k); }
-    g2.setTransform(k, 0, 0, k, 0, 0); g2.clearRect(0, 0, w, h);
-    const t = ease((v.zoom - 0.95) / 1.1), tilt = TILT * t, R = Math.min(w, h) * 0.46 * v.zoom, cx = w / 2, cy = h * (0.5 + 0.12 * t) + R * Math.sin(tilt * rad);
-    const b = (v.lat - tilt) * rad, l = v.lon * rad, sb = Math.sin(b), cb = Math.cos(b), sl = Math.sin(l), cl = Math.cos(l);
-    const turn = (p) => { const x = p[0] * cl + p[1] * sl, y = -p[0] * sl + p[1] * cl; return [y, p[2] * cb - x * sb, x * cb + p[2] * sb]; };
-    g2.fillStyle = css("--sea"); g2.beginPath(); g2.arc(cx, cy, R, 0, 7); g2.fill();
-    g2.fillStyle = css("--land"); g2.strokeStyle = css("--edge"); g2.lineWidth = 0.7;
-    for (const o of land) { let seen = false; const q = o.map((p) => { const a = turn(p); if (a[2] > 0) { seen = true; return a; } const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n, 0]; });
-      if (!seen) continue; g2.beginPath(); q.forEach((a, i) => g2[i ? "lineTo" : "moveTo"](cx + R * a[0], cy - R * a[1])); g2.closePath(); g2.fill(); g2.stroke(); }
-    const tall = h * 0.34 / R, up = [], hc = css("--hex"), hs = css("--hexside");
-    hexes.forEach((x, i) => { if (v.h[i] > 1e-5) { const m = turn(x.m); if (m[2] > 0.02) up.push([m[1], i]); } });
-    up.sort((a, c) => c[0] - a[0]); // far ones (higher on the screen) first
-    for (const [, i] of up) { const q = hexes[i].q.map(turn), s = 1 + tall * Math.sqrt(Math.min(1.2, v.h[i] / v.full)), at = (a, m) => [cx + R * a[0] * m, cy - R * a[1] * m];
-      g2.globalAlpha = 0.35 + 0.6 * Math.sqrt(Math.min(1.2, v.h[i] / v.full)); g2.fillStyle = hs;
-      for (let j = 0; j < q.length; j++) { const a = q[j], c = q[(j + 1) % q.length]; if ((a[1] + c[1]) / 2 > turn(hexes[i].m)[1]) continue; g2.beginPath(); g2.moveTo(...at(a, 1)); g2.lineTo(...at(c, 1)); g2.lineTo(...at(c, s)); g2.lineTo(...at(a, s)); g2.fill(); }
-      g2.fillStyle = hc; g2.beginPath(); q.forEach((a, j) => g2[j ? "lineTo" : "moveTo"](...at(a, s))); g2.closePath(); g2.fill(); }
-    g2.globalAlpha = 1;
-    if (v.truth > 0.01) { const a = turn(xyz(D.lon, D.lat)), x = cx + R * a[0], y = cy - R * a[1]; g2.globalAlpha = v.truth; g2.strokeStyle = css("--ink"); g2.fillStyle = css("--ink"); g2.lineWidth = 1.5;
-      g2.beginPath(); g2.moveTo(x, y); g2.lineTo(x + 46, y + 40); g2.stroke(); g2.beginPath(); g2.arc(x, y, 5, 0, 7); g2.fill(); g2.strokeStyle = css("--panel"); g2.lineWidth = 2; g2.stroke();
-      g2.font = "600 14px system-ui,sans-serif"; g2.fillText("True location", x + 50, y + 46); g2.globalAlpha = 1; }
-    if (v.zoom > 1.5) { g2.font = "12px system-ui,sans-serif"; g2.fillStyle = css("--soft"); g2.fillText("Heights are softened (square root) so small chances show", 12, h - 12); }
-  }
-  const blend = (a, c, u) => { let d = ((c.lon - a.lon + 540) % 360) - 180; const h = new Float32Array(hexes.length); for (let i = 0; i < h.length; i++) h[i] = a.h[i] + (c.h[i] - a.h[i]) * u;
-    return { h, lat: a.lat + (c.lat - a.lat) * u, lon: a.lon + d * u, zoom: a.zoom + (c.zoom - a.zoom) * u, truth: a.truth + (c.truth - a.truth) * u, full: a.full + (c.full - a.full) * u }; };
 
   // ---------- the player ----------
   let at = 0, t0 = 0, playing = false, frame = 0;
@@ -160,7 +135,7 @@
     [...$("dots").children].forEach((d, j) => { d.className = j <= i ? "on" : ""; d.toggleAttribute("aria-current", j === i); });
     $("back").disabled = !i; $("next").disabled = i === steps.length - 1; wake();
   }
-  function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000; cur = blend(from, to, ease(t / 1.8)); drawPhoto(steps[at].photo, t); drawGlobe(cur);
+  function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000; cur = G.blend(from, to, ease(t / 1.8)); drawPhoto(steps[at].photo, t); G.draw(cur);
     if (playing && (performance.now() - t0) / 1000 > (steps[at].secs || 4)) { if (at < steps.length - 1) return show(at + 1); set(false); }
     if (t < 8 || playing) wake(); }
   const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };

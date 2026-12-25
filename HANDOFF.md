@@ -52,7 +52,7 @@ Notes for reading these numbers:
 ## How to rerun
 
 ```
-uv sync --extra priors --extra clues
+uv sync --extra priors --extra clues --extra train
 uv run python scripts/fetch_osv5m.py
 uv run python scripts/fetch_osv5m_baseline.py
 uv run python scripts/make_sample.py
@@ -446,7 +446,9 @@ Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `do
 - **Track A, photos: done (2026-12-24, 19:17).** All 26 batches, 250,502 photos by 37,582 photographers. The checks passed: no photographer in two splits or in Im2GPS3k, no near-copy of a test photo left. Six train photos look like a `val` or `dev` photo and are left out when the photos are loaded.
 - **Track B, our own model:** `M:/astrolabe/runs/everyday/embed_loop.sh` makes features for each batch. The first settings search (`sweep_e1.log`) used part of the photos: learning by heart is the main problem, and a slower learning rate was best. It has to be repeated on all 26 batches before a version is chosen.
 - **Track C, vision-language model:** the practice photos are done and the settings are fixed in `results/vlm_settings_C1.json` (see `docs/vlm_trial.md`). `scripts/ask_vlm.py` is asking about the tune halves (log `M:/astrolabe/runs/vlm/tune_C1.log`). When every photo has an answer: `scripts/worth_vlm.py --try 1 --dry`, then without `--dry`, once. It needs `uv sync --extra vlm`.
-- **Animated explainer (Alex's idea):** one road photo from Jamaica, step by step, with brackets only where the evidence maps show something. The page is `site/explainer/index.html` (pushed 2026-12-24 with Alex's yes; GitHub Pages is still off). `scripts/evidence.py` makes the evidence maps and `scripts/make_explainer.py` the page's data. The step "Which parts mattered?" stays hidden until the full evidence run is done; then run `make_explainer.py` again. That run waits in the graphics card queue (log `M:/astrolabe/runs/evidence/jamaica2.log`).
+- **Animated explainer (Alex's idea):** one road photo from Jamaica, step by step, with brackets only where the evidence maps show something. The page is `site/explainer/index.html` (pushed 2026-12-24 with Alex's yes; GitHub Pages is still off). `scripts/evidence.py` makes the evidence maps and `scripts/make_explainer.py` the page's data. The full cover test ran on 2026-12-24: hiding any square of the middle cost 23 to 59 points of certainty, no spot reliably more than another (the grey and blurred tests agree no better than chance on which), so the page marks none and says so.
+- **Found on the way, not acted on:** the image models crop a photo to its middle square, so on a wide photo the outer parts are never seen (hiding them changed the answer by 0.3 points at most). Trying two or three crops per photo might help and needs no training; it would have to be judged like any other change.
+- **Fresh install tested 2026-12-24** from a clean clone: setup, tests, download, sample, face finding and one model on 8 photos all work with `--extra priors --extra clues --extra train`.
 - **Restarting:** every job skips what is finished. Run graphics card jobs through `scripts/gpu.py`; tickets left by dead jobs clear themselves.
 - **Blur check:** `ask_vlm.py` now opens photos through `everyday.open_photo`. `fetch_yfcc.py` is on the test's exempt list: it blurs before saving, and only fingerprints test photos to leave out near-copies.
 

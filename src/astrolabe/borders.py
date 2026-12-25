@@ -111,6 +111,20 @@ def build(osv_labels_csv: Path) -> dict:
     return {f"{a}->{b}": n for (a, b), n in sorted(changes.items())}
 
 
+def outlines() -> list:
+    """Coarse country outlines for the globe: [lon, lat, lon, lat, ...] per piece, small islands left out."""
+    out = []
+    for f in json.loads(COUNTRIES.read_text(encoding="utf-8"))["features"]:
+        g = shape(f["geometry"])
+        if g.area < 0.15:
+            continue
+        g = g.simplify(0.25)
+        for p in getattr(g, "geoms", [g]):
+            if len(p.exterior.coords) > 3:
+                out.append(np.round(np.array(p.exterior.coords)[:, :2], 1).ravel().tolist())
+    return out
+
+
 class Borders:
     """Point-in-country lookups and country <-> H3 cell tables."""
 
