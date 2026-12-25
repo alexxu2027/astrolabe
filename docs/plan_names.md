@@ -42,7 +42,7 @@ Written 2026-12-25, before any map data was downloaded or any name looked up. Wa
 
 | Source | What it has | Download | Licence |
 |---|---|---|---|
-| **Overture Places** (chosen) | Shops, restaurants, hotels, sights and offices worldwide, with positions; its October 2026 summary says 88 million | about 12 GB (release 2026-12-16.0, or 2026-11-18.0 if that one has a problem) | CDLA Permissive 2.0 and Apache 2.0, by source |
+| **Overture Places** (chosen) | Shops, restaurants, hotels, sights and offices worldwide, with positions; its October 2026 summary says 88 million | about 13 GB (release 2026-12-16.0, or 2026-11-18.0 if that one has a problem) | CDLA Permissive 2.0 and Apache 2.0, by source |
 | **GeoNames, full list** (chosen) | Towns, villages and landmarks, with names in other languages. Today we only have towns over 15,000 people | 0.6 GB | CC BY 4.0 |
 | OpenStreetMap, US only | Street names, junctions, shops | 12.4 GB | ODbL; terms to be read before use |
 | OpenStreetMap, world | The same | 97 GB | the same |
