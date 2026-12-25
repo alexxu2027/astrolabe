@@ -1,0 +1,68 @@
+{
+  "tries": {
+    "drive_side": {
+      "osv5m": {
+        "gain": 0.0693,
+        "low": 0.035,
+        "high": 0.1028,
+        "photos": 1000,
+        "countries": 182,
+        "photographers": 383,
+        "tries": 1
+      },
+      "im2gps3k": {
+        "gain": 0.0025,
+        "low": -0.0005,
+        "high": 0.0054,
+        "photos": 1498,
+        "countries": 85,
+        "photographers": 99,
+        "tries": 1
+      }
+    },
+    "poles": {
+      "osv5m": {
+        "gain": -0.0,
+        "low": -0.0001,
+        "high": 0.0,
+        "photos": 1000,
+        "countries": 182,
+        "photographers": 383,
+        "tries": 1
+      },
+      "im2gps3k": {
+        "gain": 0.0,
+        "low": -0.0001,
+        "high": 0.0004,
+        "photos": 1498,
+        "countries": 85,
+        "photographers": 99,
+        "tries": 1
+      }
+    }
+  },
+  "old_split": {
+    "osv5m": {
+      "test_photos": 964,
+      "share_with_a_tune_photographer": 0.68
+    },
+    "im2gps3k": {
+      "test_photos": 1484,
+      "share_with_a_tune_photographer": 0.962
+    }
+  },
+  "drive_side_photos": {
+    "photos": 186547,
+    "countries": 200
+  },
+  "seen_photographers": {
+    "seen": {
+      "photos": 965,
+      "gain": 0.056
+    },
+    "not seen": {
+      "photos": 35,
+      "gain": 0.423
+    }
+  }
+}

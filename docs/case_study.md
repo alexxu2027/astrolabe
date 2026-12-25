@@ -1,6 +1,8 @@
 # Case study: a photo locator that shows its reasons
 
-**Draft, 2026-12-24.** The final numbers come from test sets that are still sealed.
+**Draft, 2026-12-24.** The final numbers come from test sets that are still sealed, and the work on everyday photos is still running.
+
+Two ways to see it: the [step-by-step replay](../site/explainer/README.md) of one photo, and a [live demo](plan_demo.md) that takes your own photo. Both run on your own computer for now.
 
 ## The problem
 
@@ -51,6 +53,10 @@ It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB grap
 
 **Sealed test sets.** Three sets have never been scored: 3,889 road photos, 310 by photographers unknown to the training data, and 1,658 phone photos. They are opened once, at the end, and the result is published either way.
 
+**Checking the explanation, not only the answer.** For the replay I hid one square of a photo at a time, in 180 places, and ran everything again. My first rule put brackets on patches of plain sky. The reason was that hiding *any* square in the middle cost 23 to 59 points of certainty, and no spot reliably cost more than another. So the replay marks nothing and says so.
+
+The same test showed something useful. Hiding the sides changed almost nothing, because every image model cuts the photo to its middle square. Whether looking at the whole photo helps is [being tested](plan_views.md), with the pass mark written first.
+
 ## What didn't work
 
 - **Utility poles.** Networks trained on cut-outs of poles do read them: they gave the true country about 73% more probability than the same networks trained on the space beside the pole. But the combined map gained nothing, probably because the whole-photo models already use what the poles show. I left the clue out.
@@ -62,10 +68,13 @@ It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB grap
 
 ## Privacy
 
-Faces are blurred before any model sees a photo, and all results were redone that way. It cost at most 1.5 points of country accuracy. The face finder misses some: in 144 everyday photos checked by eye, 4 still had a recognisable face.
+Faces are blurred before any model sees a photo, and all results were redone that way. It cost at most 1.5 points of country accuracy. The face finder misses some: in a one-time check by eye of 144 everyday photos, 4 still had a recognisable face. No list of those photos was kept, so that check can't be repeated exactly.
+
+The live demo stores nothing, removes a photo's hidden data in the browser, and never shows an area smaller than about 125 km across.
 
 ## Limits
 
+- The same photo doesn't always get the same certainty, because two of the models draw at random. In 52 repeats on one photo the best country never changed, but its certainty was usually between 62% and 82%.
 - Six in ten road answers come with "not sure", and those are right 47% of the time.
 - The road photos all come from one source, Mapillary.
 - Labels for the object trial and the road-line checks were made by an AI assistant, Claude, not by a person. Claude also wrote much of the code and ran the experiments, under my direction.
@@ -73,4 +82,4 @@ Faces are blurred before any model sees a photo, and all results were redone tha
 
 ## Tools
 
-Python, PyTorch, timm, Hugging Face Transformers, DuckDB, Hydra, TensorBoard, scikit-learn, H3, OpenCV, pytest, Ruff and GitHub Actions.
+Python, PyTorch, timm, FastAPI, Hugging Face Transformers, DuckDB, Hydra, TensorBoard, scikit-learn, H3, OpenCV, pytest, Ruff and GitHub Actions.
