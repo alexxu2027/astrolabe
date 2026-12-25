@@ -171,6 +171,24 @@ class Witness:
         np.logaddexp.at(total, self.owner, s)
         return total
 
+    def write(self, im: Image.Image, prompt: str, longest: int = 160) -> str:
+        """The single likeliest answer, word by word. Stops when the last two lines are empty or repeat each other."""
+        torch, out = self.torch, []
+        with torch.inference_mode():
+            logp, cache = self._read(im, prompt)
+            for _ in range(longest):
+                t = int(logp[0].argmax())
+                if t == self.end:
+                    break
+                out.append(t)
+                if "\n" in self.tok.decode([t]):
+                    last = [x.partition(":")[2].strip() for x in self.tok.decode(out).rstrip().split("\n")[-2:]]
+                    if len(last) == 2 and last[0] == last[1]:
+                        break
+                r = self.model(input_ids=torch.tensor([[t]], device="cuda"), cache=cache, use_cache=True)
+                logp, cache = r.logits[:, -1], r.past_key_values
+        return self.tok.decode(out).strip()
+
     def places(self, im: Image.Image, prompt: str, seed: str, n: int = 16, temperature: float = 0.7,
                top: float = 0.95, longest: int = 40, enough: float = 0.85) -> list[str]:
         """n answers drawn at random, from the likeliest words that together hold `top` of the probability.

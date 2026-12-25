@@ -7,6 +7,7 @@ Start here when picking the project back up.
 - **Phases 1 to 3 are done and in `main`.** Four image models, probability maps on hexagons, and one combined map with a plain-English "why". All published numbers are from the rerun with faces blurred (2026-12-22).
 - **Phase 4 is in progress on `phase4-wip`.** Of our own models, the driving side and the everyday-photo model are in the map, and clearly everyday photos are read whole. Poles were trained and left out, and road lines were stopped before training: neither improved the map.
 - **The open vision-language model was tried and left out** (2026-12-25): it adds almost nothing to the map with our own everyday model in it. See `docs/vlm_trial.md`.
+- **New idea, only counted (2026-12-25):** looking up shop and place names on a map. About 6% of everyday and 3% of road photos show a name that could be looked up. See `docs/plan_names.md`.
 - **Direction (Alex):** it must work on photos people take, not only road photos, so every result is reported on both test sets.
 - **Waiting for Alex's word:** merging Phase 4 to `main`, GitHub Pages, and opening the sealed sets.
 
