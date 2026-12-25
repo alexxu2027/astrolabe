@@ -1,0 +1,11 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "side": 768,
+  "ask": "plain",
+  "place": "short",
+  "temperature": 1.19,
+  "minus_blank": 0.06,
+  "background": 0.01,
+  "place_share": 0.25,
+  "bandwidth_km": 50
+}

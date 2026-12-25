@@ -28,3 +28,19 @@ No test photo is among them. `a` is for choosing and `b` for confirming, and the
 - **Road:** 400 + 400 from our road training photos, one per photographer, at most 4 per country in each half.
 - **Everyday:** 400 + 400 from the `val` split of the Flickr photos, at most 4 per photographer (267 and 265 photographers).
 
+
+## Practice results, and the settings fixed for try 1 (2026-12-24)
+
+Everyday practice photos, fitted on `a` and checked on `b` (400 each, no photographer in both). The score is the average log probability of the true hexagon, so nearer to zero is better.
+
+| Qwen3.5-9B | `a` | `b` |
+|---|---|---|
+| Country question, right country at the first guess | 42.5% | 42.5% |
+| Country question alone, score | -6.782 | -6.598 |
+| With the 16 drawn places added, score | -6.532 | -6.114 |
+
+- The drawn places help on both halves. The short form of the place question was asked of all 800 photos, the longer one of only 132, so the short one is used.
+- The longer country question ("clues") was no better on `a` (score -6.830), so it was not asked on `b`.
+- The settings are in `results/vlm_settings_C1.json`, written before any tune photo was asked about. Backgrounds from 0.001 to 0.01 scored the same to within 0.003; 0.01 was taken as the safest when the model is badly wrong.
+- Road practice photos were not used to fit these: the source is meant for everyday photos.
+- 42.5% is not comparable with the combined map's 68.6%, which is measured on other photos.
