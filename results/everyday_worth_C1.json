@@ -1,0 +1,152 @@
+{
+  "settings": {
+    "model": "Qwen/Qwen3.5-9B",
+    "side": 768,
+    "ask": "plain",
+    "place": "short",
+    "temperature": 1.19,
+    "minus_blank": 0.06,
+    "background": 0.01,
+    "place_share": 0.25,
+    "bandwidth_km": 50
+  },
+  "im2gps3k": {
+    "gain": 0.014284346886117724,
+    "low": -0.006235193275832855,
+    "high": 0.02824584009619696,
+    "photos": 1499,
+    "countries": 82,
+    "photographers": 99,
+    "tries": 1,
+    "weights_alone_now_new": [
+      [
+        1.0548982007373435,
+        1.0085278827444226,
+        0.12654318946728907
+      ],
+      [
+        0.9804496420795642,
+        0.9209195018820203,
+        0.15566447908334813
+      ],
+      [
+        0.9943803010671725,
+        0.9442673865396396,
+        0.12911512225970156
+      ],
+      [
+        0.9892890285445909,
+        0.9325477154236651,
+        0.14636101381469785
+      ],
+      [
+        0.9855556662999202,
+        0.9328913223716531,
+        0.13781441963304783
+      ]
+    ]
+  },
+  "osv5m": {
+    "gain": -0.004914276743749993,
+    "low": -0.01110030807812737,
+    "high": 0.0005469552663756029,
+    "photos": 1000,
+    "countries": 182,
+    "photographers": 382,
+    "tries": 1,
+    "weights_alone_now_new": [
+      [
+        1.0045653604878124,
+        0.9886679948841222,
+        0.05567902429579982
+      ],
+      [
+        0.9902318326712809,
+        0.9902318286521798,
+        0.0
+      ],
+      [
+        1.0025211220320651,
+        1.002520774144256,
+        0.0
+      ],
+      [
+        1.0196181963485311,
+        1.003413720732081,
+        0.05654605807303566
+      ],
+      [
+        0.9990138174987147,
+        0.9876996091378005,
+        0.037886140422440547
+      ]
+    ]
+  },
+  "passes": false,
+  "groups": {
+    "im2gps3k": {
+      "how often the place is photographed: rarely": {
+        "photos": 506,
+        "photographers": 58,
+        "gain": 0.011519901997676725
+      },
+      "how often the place is photographed: sometimes": {
+        "photos": 497,
+        "photographers": 66,
+        "gain": 0.00996644963374932
+      },
+      "how often the place is photographed: often": {
+        "photos": 496,
+        "photographers": 65,
+        "gain": 0.021431129240912575
+      },
+      "how well today's map does: badly": {
+        "photos": 500,
+        "photographers": 71,
+        "gain": 0.013453579186171183
+      },
+      "how well today's map does: fairly": {
+        "photos": 499,
+        "photographers": 81,
+        "gain": 0.030357676094232885
+      },
+      "how well today's map does: well": {
+        "photos": 500,
+        "photographers": 69,
+        "gain": -0.0009260679636346618
+      }
+    },
+    "osv5m": {
+      "how often the place is photographed: rarely": {
+        "photos": 343,
+        "photographers": 145,
+        "gain": -0.009562963921085367
+      },
+      "how often the place is photographed: sometimes": {
+        "photos": 327,
+        "photographers": 146,
+        "gain": -0.0054597100765361424
+      },
+      "how often the place is photographed: often": {
+        "photos": 330,
+        "photographers": 167,
+        "gain": 0.0004580153824533484
+      },
+      "how well today's map does: badly": {
+        "photos": 334,
+        "photographers": 159,
+        "gain": -0.004888391532918137
+      },
+      "how well today's map does: fairly": {
+        "photos": 333,
+        "photographers": 182,
+        "gain": -0.005168651311103508
+      },
+      "how well today's map does: well": {
+        "photos": 333,
+        "photographers": 158,
+        "gain": -0.004685865120594198
+      }
+    }
+  }
+}

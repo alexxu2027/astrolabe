@@ -11,7 +11,8 @@
 
 Nothing is fitted here: weights, settings and confidence come from results/. For each trained clue in use, the
 system without it (results/without_<clue>/) is scored too. A clue whose average gain on the sealed road photos is
-zero or less is taken out. Writes results/sealed.json and results/sealed.md, with no per-photo data.
+zero or less is taken out; one meant for everyday photos only is judged on the sealed everyday photos.
+Writes results/sealed.json and results/sealed.md, with no per-photo data.
 
 Usage: uv run python scripts/open_sealed.py --rehearse [--photos 150]
 """
@@ -46,8 +47,14 @@ def frozen(folder=RESULTS) -> dict:
     model = json.loads((folder / "fusion_model.json").read_text(encoding="utf-8"))
     files = ["fusion_model.json", "confidence.json", *(f"without_{c}/fusion_model.json" for c in clues_in(model))]
     files += [f for f in ("drive_side_folds.json", "poles_check.json") if (folder / f).exists()]
-    return {f: hashlib.sha256((folder / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest() if (folder / f).exists() else "missing"
-            for f in files}
+    out = {f: hashlib.sha256((folder / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest() if (folder / f).exists() else "missing"
+           for f in files}
+    if "everyday" in clues_in(model):
+        from astrolabe.everyday import RUNS, checked
+
+        f = RUNS / checked()["version"] / "model.pt"
+        out["our everyday model"] = hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else "missing"
+    return out
 
 
 def clues_in(model: dict) -> list[str]:
@@ -201,8 +208,10 @@ def report(name: str, d: pd.DataFrame, clues: list[str]) -> dict:
 
 
 def verdicts(out: dict, clues: list[str]) -> dict[str, bool]:
-    """Whether each clue stays: its average gain on the sealed road photos must be above zero."""
-    return {c: out["sealed_road"]["clue_gain"][c]["gain"] > 0 for c in clues}
+    """Whether each clue stays: its average gain on the sealed photos it is meant for must be above zero."""
+    from astrolabe.sources import EVERYDAY_ONLY
+
+    return {c: out["sealed_everyday" if c in EVERYDAY_ONLY else "sealed_road"]["clue_gain"][c]["gain"] > 0 for c in clues}
 
 
 def write(out: dict, stays: dict, files: dict, head: str) -> None:
@@ -218,7 +227,7 @@ def write(out: dict, stays: dict, files: dict, head: str) -> None:
     lines += ["", "How often it was right by how sure it said it was:", "", "| Set | Word | Photos | Right |", "|---|---|---|---|"]
     lines += [f"| {SEALED[n].label} | {w} | {x['photos']:,} | {pc(x)} |" for n, r in out.items() for w, x in r["words"].items()]
     if stays:
-        lines += ["", "What each clue of ours added (log score; it stays if the gain on the sealed road photos is above zero):", "",
+        lines += ["", "What each clue of ours added (log score; it stays if the gain on the photos it is meant for is above zero):", "",
                   "| Clue | " + " | ".join(SEALED[n].label for n in out) + " | Stays |", "|---" * (len(out) + 2) + "|"]
         for c, ok in stays.items():
             cells = [f"{r['clue_gain'][c]['gain']:+.3f} ({r['clue_gain'][c]['low']:+.3f} to {r['clue_gain'][c]['high']:+.3f})"

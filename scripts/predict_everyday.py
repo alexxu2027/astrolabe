@@ -7,7 +7,6 @@ Usage: python scripts/gpu.py --card 5 --ram 6 -- python scripts/predict_everyday
 """
 
 import argparse
-import json
 
 import numpy as np
 import pandas as pd
@@ -15,10 +14,8 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 from train_everyday import Maps, scaled
 
-from astrolabe.datasets import BLURRED, DATASETS, ROOT, SEALED, Photos, get
-from astrolabe.everyday import FEATURES, RUNS, Encoder, squash, to_hexmap
-
-TRY = 1  # which version of docs/plan_everyday.md is in use
+from astrolabe.datasets import BLURRED, DATASETS, SEALED, Photos, get
+from astrolabe.everyday import FEATURES, RUNS, Encoder, checked, squash, to_hexmap
 
 
 class All(Dataset):
@@ -38,10 +35,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", required=True, choices=[*DATASETS, *SEALED])
     name = ap.parse_args().dataset
-    f = ROOT / "results" / f"everyday_worth_B{TRY}.json"
-    check = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
-    if not check.get("passes"):
-        raise SystemExit("The everyday model hasn't passed the cheap check, so test photos are off limits.")
+    check = checked()
     m, s = Maps.load(RUNS / check["version"] / "model.pt")
     if s != check["settings"] or len(m.cfg.encoders) != 1:
         raise SystemExit("this is not the version that was checked")

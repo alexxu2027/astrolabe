@@ -22,7 +22,9 @@ Plan of 2026-12-24 (Alex: "yes and then build"). Upload a photo, get a map, a pl
 - **Driving side:** the average of the five models, not the one that never saw the country (which can't be known for a new photo). Measured separately: 82% right.
 - **Text clues are off.** They need 12 text readers in memory and rarely fire.
 
-Since 2026-12-25 a clearly everyday photo is read as three squares, as in the published results. That takes about 27 seconds on the processor instead of about 9.
+Since 2026-12-25 a clearly everyday photo is read as three squares, as in the published results. That takes about 24 seconds on the processor instead of about 10.
+
+Since the same day it also runs our own everyday-photo model, which adds about 2 seconds and 1.3 GB of memory. Checked afterwards on 18 test photos (12 everyday, 6 road): the live demo named the published country on all 18, with its probability within 0.03.
 
 ## Left out of version one
 

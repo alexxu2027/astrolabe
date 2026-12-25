@@ -24,6 +24,8 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 - **2026-12-23, for clues that name countries, such as poles. Made before any such model was trained or scored; Alex approved it.** A model can't name a country it has never seen, so the "never trained on the photo's country" test would fail every such clue whatever it is worth. These are judged with models that never trained on the photo's *photographer* instead. In exchange they must first beat a control: the same network, trained the same way on cut-outs from beside the object. That bar is in `docs/plan_poles.md`. The three conditions above are unchanged, and driving side stays under the old test.
 - **2026-12-25, for our own everyday-photo model, before it was scored on a test half.** Two choices. (1) It is meant for everyday photos, so conditions 1 and 2 are read on those and condition 3 on road photos, as `docs/plan_everyday.md` fixed on 2026-12-24. (2) Its weight in the road recipe is fixed at zero. On the road tune photos it helped only for photographers it had trained on (+0.166 on 806 photos, -0.029 on the other 194), so a weight fitted there would be too high for a new person's photo. It never saw a photographer of the everyday test set. The control asked of poles (cut-outs from beside the object) makes no sense for a model that reads the whole photo; its first hurdle was the cheap check on the tune halves. This paragraph was written by Claude; Alex approved the scoring, not these details one by one.
 
+- **2026-12-25, when the everyday-photo model was switched on, before any opening.** On the sealed sets this clue is judged on the sealed everyday photos, not the road ones, because those are the photos it is meant for. The driving side is still judged on the sealed road photos. Written by Claude, as a consequence of the paragraph above; Alex can overrule it until the sets are opened.
+
 ## Tries
 
 | Date | Clue | Version | Road gain (range) | Everyday gain (range) | Kept? |
@@ -35,6 +37,8 @@ A clue is judged by comparing the fused map with and without it, on the same pho
 *(Measured when it was switched on. Since 2026-12-25 everyday photos are read whole, so the same files now say 62.3% to 63.7% and other everyday numbers.)* **What the driving-side clue changed on the test halves** (`results/fusion_comparison.md` against `results/without_drive_side/`): right country on road photos 62.4% to 63.8%, typical miss 114 to 109 km, x blind 1,248 to 1,338. Everyday photos: right country 68.6% both ways, x blind 1,421 to 1,424.
 
 **Switched on 2026-12-23** (Alex's go). It is now one of the sources in the published map, confidence and page. The published scores keep using, for each photo, the model that never trained on its country. A live photo has no known country, so it will get the average of the five models. That average was scored on 2026-12-24: 82% right (78 to 86%) on 2,678 photos from map areas no model saw; four of the five had seen the country, as with a real upload, so don't compare it with the scores for unseen countries (`results/drive_side_live.json`).
+
+**The everyday-photo model was switched on on 2026-12-25** (Alex's go). Its try above compares `results/without_everyday/` with `results/`.
 
 **Photographers** (`results/claims.json`): 965 of the 1,000 road test photos are by people whose other photos are in our training set. The gain is +0.056 on those and +0.423 on the other 35. That is no sign that the clue works by recognising photographers, but 35 photos are too few to measure it well.
 

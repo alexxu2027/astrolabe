@@ -46,6 +46,7 @@ So a new source has to know something the others don't: a newer image encoder, o
 | Date | Track | Version | Everyday gain (range) | Road gain (range) | Goes on? |
 |---|---|---|---|---|---|
 | 2026-12-25 | B | 1: PE features, head only (`conf/everyday.yaml`, `results/everyday_worth_B1.json`) | **+0.411 (+0.218 to +0.642)** | +0.129 (+0.057 to +0.193) | yes |
+| 2026-12-25 | C | 1: Qwen3.5-9B, country question and 16 drawn places (`results/everyday_worth_C1.json`) | +0.014 (-0.006 to +0.028) | -0.005 (-0.011 to +0.001) | **no** |
 
 **Track B, version 1 (2026-12-25).** Chosen on `val` from 37 settings on all 250,000 photos. On `dev`, scored once, it names the right country 61.5% of the time (61.3% on `val`, 63.5% on training photos), so it is not learning by heart. Compared with the map that already reads everyday photos whole, it gives the true place about 51% more probability on everyday photos.
 
@@ -57,9 +58,9 @@ Checked afterwards because the gain is so large:
 - **On road photos the gain leans on known photographers:** +0.166 on the 806 photos by people whose other photos it trained on, -0.029 on the other 194. No gain on roads should be claimed from this.
 - Not ruled out: PE itself learned from a very large set of web photos, which may include some of these. That holds for the other image models too.
 
-**On the test halves, scored once on 2026-12-25: it passes the clue rule** (`docs/clue_rule.md`, `results/with_everyday/`). Everyday photos +0.383 (+0.172 to +0.650), so about 47% more probability on the true place; road photos +0.023 (+0.001 to +0.047), not hurt. A first run was stopped for low memory before it gave any score.
+**On the test halves, scored once on 2026-12-25: it passes the clue rule** (`docs/clue_rule.md`, `results/` against `results/without_everyday/`). Everyday photos +0.383 (+0.172 to +0.650), so about 47% more probability on the true place; road photos +0.023 (+0.001 to +0.047), not hurt. A first run was stopped for low memory before it gave any score.
 
-| Everyday test photos | Published map | With our model |
+| Everyday test photos | Map before | With our model |
 |---|---|---|
 | Probability on the true hexagon, against an even spread | 1,673x | **2,453x** |
 | True hexagon among the ten likeliest | 68.4% | **72.4%** |
@@ -69,4 +70,8 @@ Checked afterwards because the gain is so large:
 
 So the map gets clearly sharper in the right places, and 72% of the photos gain. **The first guess hardly changes:** the country difference, +0.9 points, could be chance (-1.9 to +5.4), and the typical miss is no better.
 
-Not switched on: Alex's call. Before that, the certainty has to be checked on the tune halves, and the live demo needs the PE encoder.
+**Switched on 2026-12-25 (Alex's go).** The certainty was checked first, on the tune halves, with the curve fitted without the photo's photographer: on the everyday photos the map says 71% on average and is right 71% of the time, and "confident" answers are right 97% of the time. One curve is still enough, and it was refitted. On the test halves, "confident" is right 99% of the time on everyday photos and 94% on road photos (99% and 96% before).
+
+The live demo runs the same model (`everyday.LiveEveryday`). On 16 tune photos it named the same top hexagon as the scored maps every time, and about 1% of the probability moved, because the processor rounds differently from the graphics card.
+
+**Track C, version 1 (2026-12-25): it does not pass and is not used.** It was judged against the map that already has our own model in it. The gain on everyday photos is about a third of the bar of 0.04, and its range includes zero. Details in `docs/vlm_trial.md`.

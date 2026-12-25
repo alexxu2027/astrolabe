@@ -36,6 +36,7 @@ from astrolabe.everyday import (
     neighbours,
     rows_of,
     score_maps,
+    side_by_side,
     soft_targets,
     split_of,
     spread_matrix,
@@ -90,7 +91,7 @@ class Bank:
 
 def scaled(vectors: list[torch.Tensor]) -> torch.Tensor:
     """Features side by side, each vector scaled to the same average size."""
-    return torch.cat([(F.normalize(v.to(DEV).float(), dim=1) * math.sqrt(v.shape[1])).half() for v in vectors], 1)
+    return side_by_side([v.to(DEV) for v in vectors])
 
 
 def whitener(x: torch.Tensor, dims: int) -> tuple[torch.Tensor, torch.Tensor]:

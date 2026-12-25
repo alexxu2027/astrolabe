@@ -71,3 +71,10 @@ def test_the_report_drops_a_clue_that_does_not_help(S, tmp_path):
     S.write(out, stays, {}, "abcdef1234567")
     text = (tmp_path / "sealed.md").read_text(encoding="utf-8")
     assert "| bad |" in text and "| no |" in text and "+0.200" in text
+
+
+def test_each_clue_is_judged_on_the_photos_it_is_meant_for(S):
+    gains = lambda side, everyday: {"clue_gain": {"drive_side": {"gain": side}, "everyday": {"gain": everyday}}}
+    clues = ["drive_side", "everyday"]
+    assert S.verdicts({"sealed_road": gains(0.1, -0.1), "sealed_everyday": gains(-0.1, 0.1)}, clues) == dict.fromkeys(clues, True)
+    assert S.verdicts({"sealed_road": gains(-0.1, 0.1), "sealed_everyday": gains(0.1, -0.1)}, clues) == dict.fromkeys(clues, False)

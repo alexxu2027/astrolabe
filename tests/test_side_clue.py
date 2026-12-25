@@ -54,7 +54,7 @@ def test_clue_tips_an_undecided_map_and_says_so():
 
 def test_the_clue_is_on_and_can_be_left_out():
     code = ("from astrolabe import sources as s; a = list(s.SOURCES); s.use_trained([]); b = list(s.SOURCES); "
-            "s.use_trained(['drive_side']); assert a == b + ['drive_side'] == s.SOURCES and 'drive_side' not in b")
+            "s.use_trained(['drive_side', 'everyday']); assert a == b + ['drive_side', 'everyday'] == s.SOURCES and 'drive_side' not in b")
     subprocess.run([sys.executable, "-c", code], check=True)
 
 

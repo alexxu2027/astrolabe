@@ -4,23 +4,22 @@ All sources' maps combined by a weighted log-pool (see `src/astrolabe/fusion.py`
 
 **The published map** also reads clearly everyday photos (g under 0.1) as three squares instead of the middle one, with weights of their own (docs/plan_views_everyday.md): 15 of 1,000 road test photos and 1,228 of 1,498 everyday test photos. Every other row and comparison below uses the middle square only.
 
-Switch used: **zero-shot** (zero-shot: StreetCLIP similarity to road prompts minus everyday prompts, with 2 fitted numbers). The learned switch scores slightly higher here but, checked by eye, recognises the two test sets (camera, compression) rather than the scene, so it would misjudge real uploads; see HANDOFF.md. Tune-half log score: learned -3.134, zero-shot -3.116, constant -3.305, one system -3.305 (a constant switch must equal the one system).
+Switch used: **zero-shot** (zero-shot: StreetCLIP similarity to road prompts minus everyday prompts, with 2 fitted numbers). The learned switch scores slightly higher here but, checked by eye, recognises the two test sets (camera, compression) rather than the scene, so it would misjudge real uploads; see HANDOFF.md. Tune-half log score: learned -3.397, zero-shot -3.404, constant -3.704, one system -3.704 (a constant switch must equal the one system).
 
 ## Weights
 
 | Source | Map setting | One system | Road recipe | Everyday recipe | Everyday recipe, whole photo | Tuned on road photos only | Tuned on everyday photos only |
 |---|---|---|---|---|---|---|---|
-| PLONK (road) | 50 km, bg 0.3 | 0.20 | 0.44 | 0.00 | 0.00 | 0.32 | 0.02 |
-| PLONK (Flickr) | 50 km, bg 0.3 | 0.21 | 0.04 | 0.32 | 0.38 | 0.00 | 0.33 |
-| OSV-5M baseline | 50 km, bg 0.3 | 0.16 | 0.31 | 0.00 | 0.00 | 0.24 | 0.00 |
-| GeoCLIP | 50 km, bg 0.1 | 0.10 | 0.03 | 0.24 | 0.27 | 0.00 | 0.25 |
-| StreetCLIP countries | bg 0.03 | 0.25 | 0.65 | 0.04 | 0.04 | 0.52 | 0.04 |
-| Text: writing system | bg 0.1 | 0.00 | 0.08 | 0.00 | 0.00 | 0.13 | 0.00 |
+| PLONK (road) | 50 km, bg 0.3 | 0.30 | 0.45 | 0.03 | 0.03 | 0.42 | 0.06 |
+| PLONK (Flickr) | 50 km, bg 0.3 | 0.32 | 0.04 | 0.50 | 0.55 | 0.04 | 0.50 |
+| OSV-5M baseline | 50 km, bg 0.3 | 0.26 | 0.31 | 0.07 | 0.06 | 0.31 | 0.08 |
+| GeoCLIP | 50 km, bg 0.1 | 0.29 | 0.03 | 0.59 | 0.62 | 0.05 | 0.57 |
+| StreetCLIP countries | bg 0.03 | 0.45 | 0.66 | 0.26 | 0.23 | 0.66 | 0.24 |
+| Text: writing system | bg 0.1 | 0.00 | 0.07 | 0.08 | 0.08 | 0.14 | 0.14 |
 | Text: language | bg 0.3 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 | Text: web endings and phone codes | bg 0.5 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 | Text: place names | 50 km, bg 0.5 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
-| Driving side (our model) | bg 0.001 | 0.98 | 1.17 | 0.15 | 0.10 | 1.12 | 0.00 |
-| Everyday photos (our model) | bg its own | 0.50 | 0.00 | 0.73 | 0.68 | 0.27 | 0.69 |
+| Driving side (our model) | bg 0.001 | 1.08 | 1.18 | 0.26 | 0.22 | 1.18 | 0.15 |
 
 ## The switch on the test halves
 
@@ -38,22 +37,22 @@ Switch used: **zero-shot** (zero-shot: StreetCLIP similarity to road prompts min
 | OSV-5M baseline alone | 240 | 30.6% | 58.5% | 53.6% | 50% | 49,574 km² | 91% | 120,183,340 km² | 168 km |
 | GeoCLIP alone | 57 | 4.8% | 25.6% | 22.4% | 32% | 247,869 km² | 78% | 6,487,963 km² | 1,156 km |
 | StreetCLIP countries alone | 195 | 5.3% | 27.2% | 37.2% | 47% | 508,131 km² | 88% | 3,724,227 km² | 794 km |
-| Fused, one system | 1,003 | 25.1% | 62.6% | 55.7% | 54% | 61,967 km² | 88% | 619,672 km² | 173 km |
-| Fused with learned switch | 1,338 | 31.3% | 68.1% | 63.7% | 61% | 49,574 km² | 93% | 613,475 km² | 109 km |
-| Fused with zero-shot switch | 1,367 | 32.0% | 68.1% | 63.6% | 61% | 49,574 km² | 93% | 563,901 km² | 108 km |
-| Fused with hard switch (all-or-nothing) | 1,334 | 31.5% | 67.9% | 63.4% | 61% | 49,574 km² | 92% | 576,295 km² | 109 km |
-| Fused, tuned on this set only (ceiling) | 1,447 | 30.5% | 68.1% | 63.3% | 60% | 49,574 km² | 93% | 582,491 km² | 120 km |
-| **Published: zero-shot switch, everyday photos read whole** | 1,369 | 32.0% | 68.1% | 63.6% | 61% | 49,574 km² | 93% | 563,901 km² | 108 km |
+| Fused, one system | 966 | 25.7% | 63.3% | 57.4% | 58% | 61,967 km² | 92% | 830,360 km² | 157 km |
+| Fused with learned switch | 1,338 | 31.2% | 68.0% | 63.7% | 61% | 49,574 km² | 93% | 594,885 km² | 109 km |
+| Fused with zero-shot switch | 1,338 | 31.5% | 68.2% | 63.8% | 61% | 49,574 km² | 93% | 532,918 km² | 109 km |
+| Fused with hard switch (all-or-nothing) | 1,325 | 31.4% | 67.8% | 63.7% | 61% | 49,574 km² | 92% | 501,934 km² | 109 km |
+| Fused, tuned on this set only (ceiling) | 1,337 | 31.2% | 68.0% | 63.8% | 62% | 49,574 km² | 93% | 613,475 km² | 109 km |
+| **Published: zero-shot switch, everyday photos read whole** | 1,338 | 31.5% | 68.3% | 63.7% | 61% | 49,574 km² | 93% | 539,114 km² | 109 km |
 
-Without each source (switched system on middle squares, recipes refitted): x blind without PLONK (road) 1,048, without PLONK (Flickr) 1,371, without OSV-5M baseline 1,039, without GeoCLIP 1,367, without StreetCLIP countries 809, without Text: writing system 1,367, without Driving side (our model) 1,276, without Everyday photos (our model) 1,338, without all text clues 1,367 (all sources: 1,367).
+Without each source (switched system on middle squares, recipes refitted): x blind without PLONK (road) 1,020, without PLONK (Flickr) 1,339, without OSV-5M baseline 1,010, without GeoCLIP 1,327, without StreetCLIP countries 764, without Text: writing system 1,338, without Driving side (our model) 1,248, without all text clues 1,338 (all sources: 1,338).
 
 When the published map is confident about the country:
 
 | Top country probability at least | Share of photos | Right country |
 |---|---|---|
-| 0% | 100.0% | 63.6% |
-| 50% | 45.2% | 84.7% |
-| 80% | 19.6% | 94.4% |
+| 0% | 100.0% | 63.7% |
+| 50% | 45.0% | 86.0% |
+| 80% | 19.7% | 94.4% |
 | 95% | 6.1% | 98.4% |
 
 ## Everyday photos (Im2GPS3k)
@@ -65,23 +64,23 @@ When the published map is confident about the country:
 | OSV-5M baseline alone | 73 | 14.1% | 36.5% | 45.0% | 37% | 136,328 km² | 93% | 120,349,403 km² | 968 km |
 | GeoCLIP alone | 1,010 | 35.7% | 64.6% | 65.1% | 61% | 74,361 km² | 94% | 2,193,638 km² | 172 km |
 | StreetCLIP countries alone | 36 | 1.5% | 10.7% | 51.0% | 28% | 731,213 km² | 76% | 6,810,192 km² | 1,684 km |
-| Fused, one system | 1,838 | 38.1% | 69.0% | 68.4% | 64% | 49,574 km² | 91% | 322,229 km² | 131 km |
-| Fused with learned switch | 2,471 | 40.7% | 72.9% | 71.6% | 63% | 37,180 km² | 90% | 210,688 km² | 112 km |
-| Fused with zero-shot switch | 2,351 | 40.2% | 72.0% | 70.8% | 61% | 37,180 km² | 90% | 223,082 km² | 118 km |
-| Fused with hard switch (all-or-nothing) | 2,282 | 39.8% | 72.0% | 71.0% | 61% | 37,180 km² | 89% | 210,688 km² | 119 km |
-| Fused, tuned on this set only (ceiling) | 2,504 | 40.9% | 73.4% | 71.6% | 62% | 37,180 km² | 90% | 198,295 km² | 110 km |
-| **Published: zero-shot switch, everyday photos read whole** | 2,453 | 41.6% | 72.4% | 71.7% | 63% | 37,180 km² | 89% | 210,688 km² | 109 km |
+| Fused, one system | 989 | 32.3% | 62.5% | 65.6% | 56% | 49,574 km² | 87% | 322,229 km² | 162 km |
+| Fused with learned switch | 1,470 | 40.2% | 67.2% | 68.9% | 60% | 37,180 km² | 88% | 247,869 km² | 110 km |
+| Fused with zero-shot switch | 1,424 | 39.0% | 66.9% | 68.6% | 60% | 37,180 km² | 89% | 285,049 km² | 120 km |
+| Fused with hard switch (all-or-nothing) | 1,403 | 39.6% | 66.8% | 68.8% | 60% | 37,180 km² | 88% | 254,065 km² | 118 km |
+| Fused, tuned on this set only (ceiling) | 1,483 | 40.3% | 67.6% | 69.4% | 60% | 37,180 km² | 88% | 235,475 km² | 110 km |
+| **Published: zero-shot switch, everyday photos read whole** | 1,673 | 40.4% | 68.4% | 70.8% | 61% | 37,180 km² | 88% | 260,262 km² | 106 km |
 
-Without each source (switched system on middle squares, recipes refitted): x blind without PLONK (road) 2,338, without PLONK (Flickr) 2,069, without OSV-5M baseline 2,357, without GeoCLIP 2,087, without StreetCLIP countries 2,340, without Text: writing system 2,351, without Driving side (our model) 2,347, without Everyday photos (our model) 1,424, without all text clues 2,351 (all sources: 2,351).
+Without each source (switched system on middle squares, recipes refitted): x blind without PLONK (road) 1,409, without PLONK (Flickr) 1,093, without OSV-5M baseline 1,423, without GeoCLIP 913, without StreetCLIP countries 1,398, without Text: writing system 1,424, without Driving side (our model) 1,421, without all text clues 1,424 (all sources: 1,424).
 
 When the published map is confident about the country:
 
 | Top country probability at least | Share of photos | Right country |
 |---|---|---|
-| 0% | 100.0% | 71.7% |
-| 50% | 64.8% | 91.9% |
-| 80% | 44.9% | 98.2% |
-| 95% | 28.6% | 99.5% |
+| 0% | 100.0% | 70.8% |
+| 50% | 65.0% | 90.3% |
+| 80% | 44.3% | 97.6% |
+| 95% | 28.0% | 99.3% |
 
 ## Text clues (Phase 3d)
 
@@ -94,6 +93,6 @@ How often each clue fires (on all photos of each set, count in brackets) and, wh
 | Text: web endings and phone codes | 0.0% (0) | n/a | 0.1% (2) | 0% |
 | Text: place names | 0.1% (1) | 0% | 0.2% (7) | 57% |
 
-Road photos where any text clue fired (0% of the test half): x blind 2,040 with text clues, 2,023 without.
+Road photos where any text clue fired (0% of the test half): x blind 2,006 with text clues, 1,990 without.
 
-Everyday photos where any text clue fired (2% of the test half): x blind 3,201 with text clues, 3,199 without.
+Everyday photos where any text clue fired (2% of the test half): x blind 2,423 with text clues, 2,414 without.

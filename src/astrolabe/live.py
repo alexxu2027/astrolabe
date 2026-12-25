@@ -40,6 +40,7 @@ class Live:
         from .borders import Borders
         from .driveside import LiveDriveSide
         from .encoders import DinoV2Encoder, StreetCLIPEncoder
+        from .everyday import LiveEveryday
         from .priors.geoclip_prior import GeoCLIPPrior
         from .priors.osv5m_baseline_prior import OSV5MBaselinePrior
         from .priors.plonk_prior import PlonkPrior
@@ -63,6 +64,7 @@ class Live:
         self.priors = {"plonk": PlonkPrior("osv5m", n_samples=DRAWS), "plonk_yfcc": PlonkPrior("yfcc", n_samples=DRAWS),
                        "osv5m_baseline": OSV5MBaselinePrior(top_k=200, device=device), "geoclip": GeoCLIPPrior(top_k=1000, device=device)}
         self.side = LiveDriveSide(BIG / "runs", results / "drive_side_live.json", device)
+        self.everyday = LiveEveryday(self.base, self.cells, device)
 
     def answer(self, photo: Image.Image) -> dict:
         t = time.time()
@@ -87,7 +89,7 @@ class Live:
                 cands[name] = average(got) if whole else got[0]
         finally:
             enc.cache.clear()  # nothing of the photo stays behind
-        clues = {"drive_side": self.side([photo], self.codes)[0]}
+        clues = {"drive_side": self.side([photo], self.codes)[0], "everyday": self.everyday(photo)}
         st = stack(source_maps(cands, clue, clues, self.model.settings, self.base, self.cells))
         w = self.model.weights_for(road)
         m, why = fuse(st, w), explain_photo(st, w, self.table, road, self.model.sources, clues, self.curve)

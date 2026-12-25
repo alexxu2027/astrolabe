@@ -8,7 +8,8 @@ Sources, in the order fusion weights use (results/fusion_model.json):
   streetclip                                   StreetCLIP's zero-shot country guesses
   script, language, web_phone, place           text clues from OCR (None when they don't fire)
   drive_side                                   our own model, in use since it passed docs/clue_rule.md
-  poles                                        our own model, not in use: it has to pass first
+  everyday                                     our own model for everyday photos, in use since it passed the same rule
+  poles                                        our own model, not in use: it did not pass
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ MAP_SOURCES = ["plonk", "plonk_yfcc", "osv5m_baseline", "geoclip"]
 IMAGE_SOURCES = MAP_SOURCES + ["streetclip"]
 # A text clue that doesn't fire on a photo is a flat map there (no effect).
 TEXT_SOURCES = ["script", "language", "web_phone", "place"]
-TRAINED_SOURCES = ["drive_side"]  # clues from models we trained, in use
+TRAINED_SOURCES = ["drive_side", "everyday"]  # clues from models we trained, in use
 SOURCES = IMAGE_SOURCES + TEXT_SOURCES + TRAINED_SOURCES
 LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseline": "OSV-5M baseline",
           "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",

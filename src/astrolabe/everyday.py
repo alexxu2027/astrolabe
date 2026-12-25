@@ -13,6 +13,8 @@ chosen on `val`: photos by photographers the model never trained on (docs/plan_e
 
 from __future__ import annotations
 
+import json
+import math
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -139,6 +141,11 @@ class Encoder(torch.nn.Module):
             top = self.net.forward_head(tokens, pre_logits=True)
         skip = self.net.num_prefix_tokens
         return torch.stack([top.float(), tokens[:, skip:].float().mean(1), mids[0].float().mean(1)], 1)
+
+
+def side_by_side(vectors: list[torch.Tensor]) -> torch.Tensor:
+    """Features next to each other as float16, each vector scaled to the same average size, so none drowns the others."""
+    return torch.cat([(torch.nn.functional.normalize(v.float(), dim=1) * math.sqrt(v.shape[1])).half() for v in vectors], 1)
 
 
 # ---------- cells ----------
@@ -299,8 +306,6 @@ class Grid:
     @classmethod
     def today(cls) -> Grid:
         """The grid today's combined map uses."""
-        import json
-
         from .borders import Borders
         from .datasets import ROOT
 
@@ -324,6 +329,55 @@ def to_hexmap(p: np.ndarray, background: float, grid: Grid, base: Base | None = 
     total = probs + (1 - probs.sum()) * base.values(grid.cells[order])
     o = np.argsort(-total, kind="stable")
     return HexMap(res=RES, cells=grid.cells[order][o], probs=probs[o], background=float(1 - probs.sum()), base=base)
+
+
+# ---------- the version in use ----------
+
+TRY = 1  # which version of docs/plan_everyday.md is in use
+
+
+def checked() -> dict:
+    """The version in use: its name and settings, from its cheap check. Refuses one that didn't pass."""
+    from .datasets import ROOT
+
+    f = ROOT / "results" / f"everyday_worth_B{TRY}.json"
+    check = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if not check.get("passes"):
+        raise SystemExit("The everyday model hasn't passed the cheap check, so test photos are off limits.")
+    return check
+
+
+class LiveEveryday:
+    """The version in use, for a new photo: the same map scripts/predict_everyday.py gives a test photo.
+
+    Only the head is used, as version 1 gives the nearest neighbours no weight. That keeps the training photos'
+    features out of memory.
+    """
+
+    def __init__(self, base: Base, country_cells: dict[str, set[str]], device: str = "cpu"):
+        import yaml
+
+        check = checked()
+        ck = torch.load(RUNS / check["version"] / "model.pt", map_location="cpu", weights_only=True, mmap=True)
+        cfg, self.settings = yaml.safe_load(ck["cfg"]), ck["settings"]
+        if self.settings != check["settings"] or len(cfg["encoders"]) != 1 or self.settings["mix"] != 1:
+            raise RuntimeError("this is not the version that was checked, or it needs the nearest neighbours")
+        self.grid, self.layers, self.device = Grid.make(base, country_cells), cfg["layers"], device
+        self.spread = spread_matrix(ck["class_of"].numpy(), ck["gallery_rows"].numpy(), self.grid.values, cfg["smooth"]).t().to(device)
+        w = ck["head"]
+        self.head = Head(w["body.0.weight"].numel(), len(ck["centres"]), len(w["countries.weight"]), cfg["hidden"], cfg["drop"])
+        self.head.load_state_dict(w)
+        self.head = self.head.to(device).eval()
+        self.encoder = Encoder(cfg["encoders"][0], device)
+
+    @torch.inference_mode()
+    def __call__(self, photo) -> dict:
+        """The photo's map as a clue for the fusion (sources.load_everyday_maps)."""
+        x = self.encoder(torch.from_numpy(squash(photo, self.encoder.size).copy())[None])
+        z = self.head(side_by_side([x[:, k] for k in self.layers]).float())[0].float()
+        p = torch.sparse.mm(self.spread, torch.softmax(z / self.settings["head_t"], 1).T)[:, 0].cpu().numpy()
+        m = to_hexmap(p, self.settings["background"], self.grid)
+        return {"cells": m.cells.astype(str), "probs": m.probs, "background": m.background}
 
 
 # ---------- scoring ----------

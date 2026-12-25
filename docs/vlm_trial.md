@@ -46,3 +46,16 @@ Everyday practice photos, fitted on `a` and checked on `b` (400 each, no photogr
 - 42.5% is not comparable with the combined map's 68.6%, which is measured on other photos.
 
 **A difference to keep in mind:** the everyday practice photos are at most 500 px on the long side, the everyday tune photos are usually about 1,024 px (shrunk to 768 x 768 pixels in all before asking). The model sees more detail in the tune photos than in the ones its settings were fitted on, so the settings may be a little too cautious there. Noted before any score.
+
+## Try 1, scored once on 2026-12-25: it does not pass
+
+Every tune photo was asked both questions (1,499 everyday, 1,000 road), with the settings above. Added to today's map, which already has our own everyday model:
+
+| Photos | Gain (95% range) | Bar |
+|---|---|---|
+| Everyday | +0.014 (-0.006 to +0.028) | at least 0.04, range above zero |
+| Road | -0.005 (-0.011 to +0.001) | low end no worse than -0.01 |
+
+So it gives the true place about 1% more probability on everyday photos, which could be chance, and it just misses the bar on road photos too. It is not used, and this version is not scored again. The plan allows two more versions; whether to try one is Alex's call.
+
+**What this doesn't say:** it was not compared with the map from before our own model, so we don't know whether it would have helped there. It tests this one model, at this size, asked in this way.
