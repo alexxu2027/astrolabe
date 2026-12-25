@@ -117,7 +117,15 @@ def main() -> None:
         return [[country_name(str(table.codes[i])), round(float(q[i]), 4)] for i in np.argsort(-q)[:k]]
 
     def step(kind: str, m, **more) -> dict:
-        return {"kind": kind, "cells": show(m), "top": top(table.probs(m)), "best": [round(float(v), 2) for v in m.top], **more}
+        """best: where the globe turns, the tallest hexagon of the likeliest country (the tallest of all can lie elsewhere,
+        when a country wins by many smaller ones). tallest: the countries the tallest of all lies in, if not that one."""
+        q = table.probs(m)
+        first = str(table.codes[q.argmax()])
+        spot = next((h3.cell_to_latlng(str(c)) for c in m.cells if str(c) in cells[first]), m.top)
+        inside = sorted((i for i, c in enumerate(table.codes) if str(m.cells[0]) in cells[str(c)]), key=lambda i: -q[i])
+        if first not in table.codes[inside]:
+            more["tallest"] = [country_name(str(table.codes[i])) for i in inside]
+        return {"kind": kind, "cells": show(m), "top": top(q), "best": [round(float(v), 2) for v in spot], **more}
 
     steps = []
     for s in ALONE:
