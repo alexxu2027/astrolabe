@@ -469,10 +469,11 @@ Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `do
 
 ## Explainer: every mark is a measured number (night of 2026-12-24)
 
-Alex found the glow and the boxes "an afterthought" and liked the TouchDesigner blob-tracking look, as long as it conveys good information. So three views of `site/explainer` now draw only real results:
+Alex found the glow and the boxes "an afterthought" and liked the TouchDesigner blob-tracking look, as long as it conveys good information. So two views of `site/explainer` now draw only real results:
 - **Each piece, judged alone** (`scripts/pieces.py`): 15 things found by Grounding DINO, and the part of the world StreetCLIP names for each cut-out. Lines join pieces of the same region. This is not what moved the answer, and the page says so.
-- **Driving side** (`scripts/reveal.py`): the model's own answer while the photo is uncovered. 96% sure with the most useful 8% showing; near 50/50 with 76% showing in the opposite order. A blurred cover gives the same picture.
-- **Hiding one place at a time:** all 180 results of `scripts/evidence.py`. Each row of tests is a line that dips by the certainty lost, and the globe and the bars move with every test. Between two tests the page slides from one result to the next.
+- **Driving side** (`scripts/reveal.py`): the whole photo (97% sure), only the strongest 8% showing (96%), then that whole area, 24% of the photo, covered (near a coin toss). Then the globe and the bars show why it matters: the closest rivals (`rivals` in data.js) drive on the right and sink.
+
+The hiding test (`scripts/evidence.py`) no longer has a step of its own. Alex rejected four drawings of it, because "nothing stood out" is not something a picture can say. One sentence on the last step keeps the finding.
 
 For another photo: `evidence.py` (graphics card), then `reveal.py` and `pieces.py` (processor, one to two minutes each), then `make_explainer.py`. Alex's private phone copy is the artifact "How Astrolabe reads one photo"; it is the same files with `globe.js` beside `index.html`.
 

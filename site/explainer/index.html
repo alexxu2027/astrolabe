@@ -23,7 +23,7 @@
   h2 { font-size:19px; margin:0 0 4px } .say p { margin:0; max-width:60ch }
   .row { display:grid; grid-template-columns:minmax(0,11em) 1fr 3.4em; gap:8px; align-items:center; font-size:14px; padding:2px 0 }
   .row .n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .row .v { text-align:right; font-variant-numeric:tabular-nums }
-  .bar { height:8px; border-radius:2px; background:var(--accent); transition:width .6s } .live .bar { transition:none } .small { font-size:13px; color:var(--soft) }
+  .bar { height:8px; border-radius:2px; background:var(--accent); transition:width .6s } .out { opacity:.45 } .small { font-size:13px; color:var(--soft) }
   nav { display:flex; gap:8px; align-items:center; margin-top:16px; flex-wrap:wrap }
   nav button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:8px; padding:7px 14px; cursor:pointer }
   #play { background:var(--accent); color:var(--on); border-color:var(--accent); min-width:84px }
@@ -58,7 +58,7 @@
   const images = S.find((s) => s.kind === "images"), all = S.find((s) => s.kind === "all");
   const share = (s, c) => (s.top.find((t) => t[0] === c) || [0, 0])[1];
 
-  const PIECE = 0.72, REVEAL = 8, SWEEP = 10, BOX = 96; // seconds per piece, for the uncovering and for the hiding; the hidden square in pixels
+  const PIECE = 0.72, ONLY = 2.4, REST = 5, SINK = 7.6; // seconds per piece; when the driving-side step shows only the road, then the rest, then what follows
 
   // ---------- the steps ----------
   const steps = [
@@ -80,20 +80,16 @@
       list: groups.map((g, i) => [g[0], g[1].length, i]), note: "Pieces by the part of the world each one suggests alone. The combined answer uses the whole photo, not these pieces." }); }
   steps.push({ map: images, photo: "plain", secs: 6, title: `Together they lean towards ${images.top[0][0]}`,
     text: `Five image models are combined, each counting as much as it has earned on road photos. Places that several of them find likely rise; places only one likes sink. ${images.top[0][0]} now has ${pct(images.top[0][1])}.` });
-  const enough = V ? V.left.findIndex((v, i) => V.left.slice(i).every((u) => (side === "left" ? u : 1 - u) >= 0.95)) : -1, late = V ? V.back.findIndex((v, i) => V.back.slice(i).every((u) => (side === "left" ? u : 1 - u) >= 0.9)) : -1;
-  steps.push({ map: all, photo: V ? "reveal" : "cam", secs: V ? REVEAL + 3.5 : 7, title: `Traffic drives on the ${side}`,
-    text: (V && enough > 0 ? `We uncovered the photo bit by bit for our own model, the parts it relies on first. With ${pct(V.shares[enough])} showing it was already ${points(side === "left" ? V.left[enough] : 1 - V.left[enough])}% sure. In the opposite order it needed ${pct(V.shares[late])}. ` : `Our own model is ${pct(sideP)} sure of that. `) +
-      `Countries that drive on the other side sink, and ${all.top[0][0]} goes from ${pct(share(images, all.top[0][0]))} to ${pct(all.top[0][1])}.` });
-  if (K) { const mid = K.sure.map((v, i) => i).filter((i) => { const x = i % K.across * (W - BOX) / (K.across - 1); return x + BOX > K.square[0] && x < K.square[0] + K.square[2]; });
-    const other = K.names.map((n, k) => [n, mid.filter((i) => K.first[i] === k).length]).filter((n) => n[0] !== D.answer).sort((a, b) => b[1] - a[1])[0];
-    steps.push({ map: all, photo: "cover", secs: SWEEP + 5, title: K.marks.length ? "Which parts mattered most?" : "No single spot gives it away",
-      text: `Now the reverse: a square hides one part at a time, ${K.tested} places in all, and everything runs again. ` +
-        (K.low > 0 ? `Hiding any part of the middle costs about ${points(K.low)} to ${points(K.high)} points of certainty` + (other && other[1] ? `, and in ${other[1]} of ${mid.length} places there ${other[0]} takes the lead. ` : ". ") : "") +
-        (K.marks.length ? "The marks show places that mattered more, or less, than a typical one." : "No spot reliably matters more than the rest, so the answer rests on the whole scene.") +
-        (K.edge !== null && K.edge < 0.01 ? " The sides change nothing, because the image models only see the middle square." : "") }); }
+  const good = (v) => side === "left" ? v : 1 - v, other = side === "left" ? "right" : "left", list = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
+  const clue = V ? { only: V.left.findIndex((v, i) => V.left.slice(i).every((u) => good(u) >= 0.95)), rest: V.back.reduce((m, v, i) => good(v) < 0.6 ? i : m, -1) } : null; // the least that is enough, and the least that must be covered
+  const shown = clue && clue.only > 0 && clue.rest > 0, rivals = D.rivals.filter((x) => x[0] !== D.answer && x[3] !== (side === "left")).map((x) => x[0]);
+  steps.push({ map: all, before: images, photo: shown ? "clue" : "cam", secs: shown ? SINK + 5 : 7, title: `Driving on the ${side} narrows it down`,
+    text: (rivals.length ? `Until now, ${D.answer}'s closest rivals included ${list(rivals)}. People there drive on the ${other}. ` : "") +
+      `Our own model looks at the road and is ${pct(sideP)} sure traffic here keeps ${side}. So countries that drive on the ${other} sink, and ${D.answer} goes from ${pct(share(images, D.answer))} to ${pct(share(all, D.answer))}.` });
   const word = D.sure >= 0.9 ? "Confident" : D.sure >= 0.7 ? "Fairly sure" : "Not sure";
   steps.push({ map: all, photo: "plain", truth: true, secs: 8, title: `${word}: ${D.answer}, ${pct(D.sure)}`,
     text: `The photo was taken in ${D.country}. The map alone gives ${pct(all.top[0][1])}; the published certainty is corrected for how often answers like this turned out right.` +
+      (K && K.low > 0 && !K.marks.length ? " Covering any one part of the middle makes it less sure, so the answer rests on the whole scene." : "") +
       (D.again.runs >= 10 ? ` Two of the models draw at random, so we repeated it ${D.again.runs} times: the best country was ${D.answer} in ${D.again.same}, usually between ${pct(D.again.low)} and ${pct(D.again.high)}.` : "") });
 
   // ---------- the photo ----------
@@ -146,19 +142,13 @@
   function strip(q, a) { const h = STRIP(); q.globalAlpha = a; const g = q.createLinearGradient(0, H - 1.7 * h, 0, H); g.addColorStop(0, "rgba(8,10,12,0)"); g.addColorStop(0.45, "rgba(8,10,12,.82)"); g.addColorStop(1, "rgba(8,10,12,.92)");
     q.fillStyle = g; q.fillRect(0, H - 1.7 * h, W, 1.7 * h); q.globalAlpha = 1; }
   function say(q, text, x, y, size, color = "#fff", align = "left", weight = 500) { q.font = `${weight} ${size / k}px ${MONO}`; q.textAlign = align; q.textBaseline = "alphabetic"; q.fillStyle = color; q.fillText(text, x, y); const w = q.measureText(text).width; q.textAlign = "left"; return w; }
-  function trace(q, x, y, w, h, vals, upto, color, dash) { // vals: [across 0..1, up 0..1]
-    q.strokeStyle = color; q.lineWidth = 1.5 / k; q.lineJoin = "round"; q.setLineDash(dash ? [3 / k, 3 / k] : []); q.beginPath(); let on = false, last = null;
-    for (let i = 0; i < vals.length; i++) { let [u, v] = vals[i]; if (u > upto) { if (last) { const f = (upto - last[0]) / (u - last[0]); u = upto; v = last[1] + (v - last[1]) * f; } else break; }
-      const X = x + u * w, Y = y + (1 - v) * h; on ? q.lineTo(X, Y) : q.moveTo(X, Y); on = true; const done = vals[i][0] > upto; last = [u, v]; if (done) break; }
-    q.stroke(); q.setLineDash([]); if (last) { q.fillStyle = color; q.beginPath(); q.arc(x + last[0] * w, y + (1 - last[1]) * h, 2.4 / k, 0, 7); q.fill(); } }
 
   // the camera: which point of the photo is in the middle, and how close. It glides after its target
   const mid2 = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2];
   const cam3 = { x: W / 2, y: H / 2, z: 1 }, whole = { x: W / 2, y: H / 2, z: 1 };
-  const desk = () => { const z = 1 - 48 / (H * pc.clientWidth / W); return { x: W / 2, y: H / 2 / z, z }; }; // the whole photo, with room below for the readout
   const near = (b) => { const z = Math.max(1.12, Math.min(2.5, 0.3 * W / Math.max(b[2], b[3] * 1.4))), hw = W / 2 / z, hh = H / 2 / z, m = mid2(b);
     return { x: Math.max(hw, Math.min(W - hw, m[0])), y: Math.max(hh, Math.min(H - hh, m[1] + 0.12 * H / z)), z }; };
-  function target(kind, t) { if (kind === "pieces") return t < 0.4 ? whole : tour(t).over ? whole : near(Q[tour(t).i].box); return kind === "cover" ? desk() : whole; }
+  function target(kind, t) { if (kind === "pieces") return t < 0.4 ? whole : tour(t).over ? whole : near(Q[tour(t).i].box); return whole; }
   function moveCam(kind, t, dt) { const c = target(kind, t), f = still || dt > 1 ? 1 : 1 - Math.exp(-dt * 4.5); for (const d of ["x", "y", "z"]) cam3[d] += (c[d] - cam3[d]) * f; }
 
   // each piece alone: one frame travels from piece to piece
@@ -190,46 +180,17 @@
     else [...new Set(Q.map((p) => p.group))].slice(0, 2).forEach((g, i) => { const m = Q.filter((p) => p.group === g); q.globalAlpha = ease((T.since - 0.2 - 0.2 * i) / 0.5); say(q, `${m.length} ${m.length > 1 ? "pieces" : "piece"}: ${m[0].regions[0][0]}`, pad, i ? y2 : y1, 12, HUES[g % 5], "left", 600); });
     q.globalAlpha = 1; }
 
-  // the photo uncovered bit by bit
-  const M = document.createElement("canvas"), rankOf = V ? new Uint8Array(V.rank.length / 2).map((v, i) => parseInt(V.rank.substr(2 * i, 2), 16)) : null, tiles = [];
-  if (V) { M.width = V.cols; M.height = rankOf.length / V.cols; const n = 4; // tiles flash as the uncovering reaches them
-    for (let y = 0; y + n <= M.height; y += n) for (let x = 0; x + n <= M.width; x += n) { let m = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) m += rankOf[(y + j) * V.cols + x + i] / n / n / 255; tiles.push([x * W / M.width, y * H / M.height, n * W / M.width, n * H / M.height, 1 - m]); } }
-  const reading = (shares, vals, s) => { let i = shares.findIndex((v) => v >= s); if (i <= 0) return vals[Math.max(0, i)]; const f = (s - shares[i - 1]) / (shares[i] - shares[i - 1]); return vals[i - 1] + (vals[i] - vals[i - 1]) * f; };
-  function mask(s, dim) { const q = M.getContext("2d"), d = q.createImageData(M.width, M.height); rankOf.forEach((v, i) => { d.data[4 * i] = 8; d.data[4 * i + 1] = 10; d.data[4 * i + 2] = 12; d.data[4 * i + 3] = Math.round(dim * (1 - ease((v / 255 - (1 - s)) / 0.035 + 0.5 - (s <= 0 ? 1 : 0)))); }); q.putImageData(d, 0, 0); }
-  function drawReveal(q, t) { const u = clamp((t - 0.7) / REVEAL), s = u ** 2.3, end = ease((t - REVEAL - 1) / 0.8), shown = end > 0 ? V.shares[enough] + (1 - V.shares[enough]) * (1 - end) : s; // at the end, back to what was enough
-    mask(shown, 235 - 75 * end); q.globalAlpha = ease(t / 0.5); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = "high"; q.drawImage(M, 0, 0, W, H); q.globalAlpha = 1;
-    if (!end) for (const [x, y, w, h, at] of tiles) { const age = (s - at) / Math.max(0.03, s * 0.16); if (at > s && at < s + 0.02 + 0.05 * s && u > 0) { q.strokeStyle = "rgba(255,180,84,.35)"; q.lineWidth = 0.8 / k; q.strokeRect(x, y, w, h); } else if (age >= 0 && age < 1 && u < 1) { q.strokeStyle = `rgba(255,180,84,${0.9 * (1 - age)})`; q.lineWidth = 1 / k; q.strokeRect(x, y, w, h); } }
-  }
-  function hudReveal(q, t) { const s = clamp((t - 0.7) / REVEAL) ** 2.3, end = ease((t - REVEAL - 1) / 0.8);
-    strip(q, ease(t / 0.5)); const pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, gw = Math.min(W * 0.36, 210 / k), gx = W - pad - gw, gy = H - 38 / k, gh = 28 / k, good = (v) => side === "left" ? v : 1 - v, at = end > 0.5 ? V.shares[enough] : s;
-    q.globalAlpha = ease(t / 0.6); say(q, `${pct(at)} of the photo showing`, pad, y1, 11, "#c9ced3"); say(q, `drives on the ${side} ${points(good(reading(V.shares, V.left, at)))}%`, pad, y2, 13, "#ffb454", "left", 600);
-    q.strokeStyle = "rgba(255,255,255,.22)"; q.lineWidth = 1 / k; q.beginPath(); q.moveTo(gx, gy + gh / 2); q.lineTo(gx + gw, gy + gh / 2); q.stroke(); // the 50% line
-    const line = (v) => V.shares.map((x, i) => [x, clamp(good(v[i]))]); if (end > 0) trace(q, gx, gy, gw, gh, line(V.back), end, "#8b949c", true); trace(q, gx, gy, gw, gh, line(V.left), s, "#ffb454"); q.globalAlpha = 1; }
-
-  // one place hidden at a time
-  const down = K ? K.tested / K.across : 1, placeOf = (i) => [i % K.across * (W - BOX) / (K.across - 1), Math.floor(i / K.across) * (H - BOX) / (down - 1)];
-  const order = K ? K.sure.map((v, i) => { const r = Math.floor(i / K.across), c = i % K.across; return r * K.across + (r % 2 ? K.across - 1 - c : c); }) : []; // there and back, so the square never jumps
-  const run = (t) => { const f = clamp((t - 0.7) / SWEEP) * (K.tested - 1), i = Math.min(K.tested - 2, Math.floor(f)); return { f, g: f - i, a: order[i], b: order[i + 1], done: t - 0.7 >= SWEEP, after: ease((t - 0.7 - SWEEP) / 0.8) }; };
-  const between = (R, v) => v(R.a) + (v(R.b) - v(R.a)) * R.g, sureAt = (R) => between(R, (j) => K.sure[j]), lossOf = (v) => clamp((K.whole - v) / K.whole);
-  const tone = (l, a) => `rgba(255,${Math.round(236 - 122 * l)},${Math.round(224 - 170 * l)},${a})`; // white: nothing lost; orange: much lost
-  function drawCover(q, t) { const R = run(t), amp = (H - BOX) / (down - 1) * 1.7, at = [0, 1].map((e) => between(R, (j) => placeOf(j)[e])), now = Math.floor(R.a / K.across), X = (c) => placeOf(c)[0] + BOX / 2, lossAt = (j) => lossOf(K.sure[j]);
-    q.fillStyle = `rgba(6,8,10,${0.62 * ease(t / 0.7)})`; q.fillRect(0, 0, W, H);
-    if (t > 0.7) for (let r = 0; r < down; r++) { // one line per row of tests, dipping where certainty was lost; the square draws it as it goes
-      const y = placeOf(r * K.across)[1] + BOX / 2 - amp * 0.4, back = r % 2, head = at[0] + BOX / 2, on = R.done || r < now ? 1 : r === now ? 0.5 : 0; if (!on) continue;
-      const lo = on === 1 || !back ? X(0) : head, hi = on === 1 || back ? X(K.across - 1) : head, pts = [];
-      for (let c = 0; c < K.across; c++) for (let m = 0; m < (c < K.across - 1 ? 5 : 1); m++) { const f = m / 5, x = X(c) + (f ? (X(c + 1) - X(c)) * f : 0); if (x < lo - 0.5 || x > hi + 0.5) continue; const l0 = lossAt(r * K.across + c), l1 = f ? lossAt(r * K.across + c + 1) : l0, l = l0 + (l1 - l0) * f * f * (3 - 2 * f); pts.push([x, y + l * amp, l]); }
-      if (on === 0.5) { const l = lossOf(sureAt(R)), p = [head, y + l * amp, l]; back ? pts.unshift(p) : pts.push(p); }
-      if (pts.length < 2) continue; const g = q.createLinearGradient(0, y, 0, y + amp); g.addColorStop(0, "rgba(255,122,60,.02)"); g.addColorStop(1, "rgba(255,122,60,.34)"); q.fillStyle = g; q.beginPath(); q.moveTo(pts[0][0], y); pts.forEach((p) => q.lineTo(p[0], p[1])); q.lineTo(pts[pts.length - 1][0], y); q.fill();
-      q.lineWidth = 1.6 / k; q.lineCap = "round"; for (let i = 1; i < pts.length; i++) { q.strokeStyle = tone((pts[i][2] + pts[i - 1][2]) / 2, 0.95); q.beginPath(); q.moveTo(pts[i - 1][0], pts[i - 1][1]); q.lineTo(pts[i][0], pts[i][1]); q.stroke(); } }
-    if (R.after < 1) { const [x, y] = at, l = lossOf(sureAt(R)); q.globalAlpha = ease((t - 0.2) / 0.5) * (1 - R.after); q.fillStyle = "rgba(20,23,26,.88)"; q.fillRect(x, y, BOX, BOX); q.strokeStyle = tone(l, 1); q.lineWidth = 1.5 / k; q.strokeRect(x, y, BOX, BOX);
-      if (t > 0.7) say(q, `${points(sureAt(R))}%`, x + BOX / 2, y + BOX / 2 + 4.5 / k, 12, tone(l, 1), "center", 600); q.globalAlpha = 1; }
-    if (R.after > 0) { const [x, y, a, b] = K.square, m = 3 / k, o = settle((t - 0.7 - SWEEP) / 1.2), X0 = x * o, A = W - (W - a) * o; q.globalAlpha = 0.5 * R.after; q.fillStyle = "#06080a"; q.fillRect(0, 0, X0, H); q.fillRect(X0 + A, 0, W - X0 - A, H); q.globalAlpha = 1;
-      corners(q, X0 + m, y + m, A - 2 * m, b - 2 * m, R.after); label(q, X0 + 8 / k, y + 4 / k, "what the image models see", ease((t - 1.5 - SWEEP) / 0.4)); } }
-  function hudCover(q, t) { const R = run(t), pad = 12 / k, y1 = H - 26 / k, y2 = H - 10 / k, j = R.g < 0.5 ? R.a : R.b, low = Math.min(...K.sure), now = chances(t), lead = now ? K.live.names[now.indexOf(Math.max(...now))] : K.names[K.first[j]]; strip(q, ease(t / 0.5)); if (t < 0.7) return; q.globalAlpha = ease((t - 0.7) / 0.3);
-    say(q, R.done ? `${K.tested} places hidden, one at a time` : `hiding place ${Math.round(R.f) + 1} of ${K.tested}`, pad, y1, 11, "#c9ced3");
-    say(q, R.done ? `sure of ${D.answer}: ${points(K.whole)}% \u2192 ${points(low)}% at worst` : `${lead} leads`, pad, y2, 12.5, R.done || lead === D.answer ? "#fff" : "#ff9a66", "left", 600); q.globalAlpha = 1; }
-  // the countries' chances at this moment of the test, for the bars and the globe; null when nothing is hidden
-  function chances(t) { if (!K || !K.live || t < 0.7) return null; const R = run(t), P = K.live.p; if (R.after >= 1) return null; const on = ease((t - 0.7) / 0.4) * (1 - R.after); return P[0].map((v, c) => v + (between(R, (j) => P[j + 1][c]) - v) * on); }
+  // the driving-side clue in three moments: the whole photo, only the part the model relies on, and everything but that part
+  const veil = (hide) => { const c = document.createElement("canvas"), n = V.rank.length / 2; c.width = V.cols; c.height = n / V.cols; const q = c.getContext("2d"), d = q.createImageData(c.width, c.height);
+    for (let i = 0; i < n; i++) { d.data[4 * i] = 12; d.data[4 * i + 1] = 14; d.data[4 * i + 2] = 17; d.data[4 * i + 3] = Math.round(255 * hide(parseInt(V.rank.substr(2 * i, 2), 16) / 255)); } q.putImageData(d, 0, 0); return c; };
+  const edge = (v, share) => ease((v - (1 - share)) / 0.03 + 0.5); // 1 for the strongest share of the photo, 0 for the rest
+  const onlyRoad = shown ? veil((v) => 1 - edge(v, V.shares[clue.only])) : null, noRoad = shown ? veil((v) => edge(v, 1 - V.shares[clue.rest])) : null;
+  const moment = (t) => t < ONLY ? 0 : t < REST ? 1 : t < SINK ? 2 : 3, since = (t) => t - [0.3, ONLY, REST, SINK][moment(t)];
+  function drawClue(q, t) { const x = (a) => ease((t - a) / 0.7); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = "high";
+    for (const [c, a] of [[onlyRoad, 0.95 * x(ONLY) * (1 - x(REST))], [noRoad, x(REST) * (1 - x(SINK))]]) if (a > 0) { q.globalAlpha = a; q.drawImage(c, 0, 0, W, H); } q.globalAlpha = 1; }
+  function hudClue(q, t) { const m = moment(t), pad = 12 / k, whole = `keeps ${side}: ${points(sideP)}% sure`, last = good(V.back[clue.rest]);
+    const [a, b, c] = [["the whole photo", whole, "#fff"], ["only this part of the road", `keeps ${side}: ${points(good(V.left[clue.only]))}% sure`, "#ffb454"], ["now that whole area covered", `keeps ${side}: ${points(last)}%, ${Math.abs(last - 0.5) < 0.1 ? "a coin toss" : "not sure"}`, "#ff8f70"], [`countries that drive on the ${other} sink`, `${D.answer}: ${points(share(images, D.answer))}% \u2192 ${points(share(all, D.answer))}%`, "#5fb4ff"]][m];
+    strip(q, ease(t / 0.5)); q.globalAlpha = ease(since(t) / 0.5); say(q, a, pad, H - 27 / k, 12, "#d5dade"); say(q, b, pad, H - 10 / k, 14.5, c, "left", 600); q.globalAlpha = 1; }
 
   function overlay(q, kind, t) { // everything on top of the photo; t: seconds into the step
     if (kind === "patches") { const edge = 90, x = (W + edge) * ease(t / 2.4); q.imageSmoothingEnabled = false; q.globalAlpha = 0.72; q.drawImage(P, 0, 0, W, H); q.globalAlpha = 1; q.imageSmoothingEnabled = true;
@@ -237,10 +198,9 @@
     if (kind === "cam") { q.globalAlpha = ease(t / 1.2); q.imageSmoothingQuality = "high"; q.drawImage(C, 0, 0, W, H); q.globalAlpha = 1;
       camBoxes.forEach((b, i) => lockOn(q, b.box, i ? "" : `drives on the ${side}, ${pct(sideP)}`, t - 0.7 - 0.25 * i)); }
     if (kind === "pieces") drawPieces(q, t);
-    if (kind === "reveal") drawReveal(q, t);
-    if (kind === "cover") drawCover(q, t);
+    if (kind === "clue") drawClue(q, t);
   }
-  const huds = { pieces: hudPieces, reveal: hudReveal, cover: hudCover };
+  const huds = { pieces: hudPieces, clue: hudClue };
   function scene(q, paint) { const c = cam3, k0 = k; q.save(); q.translate(W / 2 - c.x * c.z, H / 2 - c.y * c.z); q.scale(c.z, c.z); k *= c.z; paint(); k = k0; q.restore(); } // lines and labels keep their size at any zoom
   function layer(kind, t, a) { if (kind === "plain" || a <= 0) return; l2.globalAlpha = 1; l2.clearRect(0, 0, W, H); l2.save(); scene(l2, () => { l2.beginPath(); l2.rect(0, 0, W, H); l2.clip(); overlay(l2, kind, t); }); l2.restore(); if (huds[kind]) huds[kind](l2, t);
     p2.globalAlpha = a; p2.drawImage(L, 0, 0, W, H); p2.globalAlpha = 1; }
@@ -252,7 +212,7 @@
   const heights = (s) => { const h = new Float32Array(D.rings.length); for (let i = 0; i < s.cells.length; i += 2) h[s.cells[i]] = s.cells[i + 1]; return h; };
   let cur = { ...G.empty(), spot }, from = cur, to = cur;
   function goal(st) { if (!st.map) return { ...G.empty(), spot };
-    return { h: heights(st.map), spot, lat: st.map.best[0], lon: st.map.best[1], zoom: st.map.kind === "alone" ? 2.1 : 3.4, truth: st.truth ? 1 : 0,
+    return { h: heights(st.map), spot, lat: st.map.best[0], lon: st.map.best[1], zoom: st.map.kind === "alone" ? 2.1 : 3.4, truth: st.truth ? 1 : 0, top: st.map.top[0][1],
       full: Math.max(...(st.map.kind === "alone" ? st.map : all).cells.filter((x, i) => i % 2)) }; } // the combined maps share one scale
 
   // ---------- the player ----------
@@ -261,25 +221,24 @@
   $("foot").textContent = `Photo: ${D.credit} via Mapillary, OSV-5M, CC BY-SA 4.0, detected faces blurred. Country outlines: Natural Earth. The maps and numbers are Astrolabe's own results for this photo; the timing is for show.`;
   function show(i) {
     if (i !== at) { was = steps[at].photo; wasT = still ? 99 : (performance.now() - t0) / 1000; }
-    at = i; to = goal(steps[i]); from = steps[i].map && cur.zoom < 1 ? { ...cur, full: to.full } : cur; t0 = performance.now(); const s = steps[i];
+    at = i; to = goal(steps[i]); mid = steps[i].photo === "clue" ? goal({ map: steps[i].before }) : null; sunk = false; from = steps[i].map && cur.zoom < 1 ? { ...cur, full: to.full } : cur; t0 = performance.now(); const s = steps[i];
     $("title").textContent = s.title; $("text").textContent = s.text;
-    if (s.photo === "cover" && K.live) $("list").innerHTML = liveRows.map((c) => `<div class="row live"><span class="n">${K.live.names[c]}</span><span><div class="bar" style="width:${100 * K.live.p[0][c] / Math.max(...K.live.p[0])}%"></div></span><span class="v"></span></div>`).join("") + '<div class="small">Live: how the countries compare in each test. On the globe, every hexagon moves with its country.</div>';
-    else $("list").innerHTML = s.list ? s.list.map(([n, c, g]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * c / s.list[0][1]}%;background:${HUES[g % 5]}"></div></span><span class="v">${c}</span></div>`).join("") + `<div class="small">${s.note}</div>` : s.map ? s.map.top.map(([n, p]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * p / s.map.top[0][1]}%"></div></span><span class="v">${pct(p)}</span></div>`).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
+    const most = s.map ? s.map.top[0][1] : 1, bar = (n, w, v, c = "") => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${w}%${c}"></div></span><span class="v">${v}</span></div>`;
+    $("list").innerHTML = mid ? D.rivals.map(([n, p]) => bar(n, 100 * p / most, pct(p))).join("") + `<div class="small">Before the clue</div>`
+      : s.list ? s.list.map(([n, c, g]) => bar(n, 100 * c / s.list[0][1], c, `;background:${HUES[g % 5]}`)).join("") + `<div class="small">${s.note}</div>`
+      : s.map ? s.map.top.map(([n, p]) => bar(n, 100 * p / most, pct(p))).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
     [...$("dots").children].forEach((d, j) => { d.className = j <= i ? "on" : ""; d.toggleAttribute("aria-current", j === i); });
     $("back").disabled = !i; $("next").disabled = i === steps.length - 1; wake();
   }
-  let seen = 0, moving = false;
+  let seen = 0, mid = null, sunk = false; // mid: the map before the clue, which the globe shows until the clue sinks in
+  function sink() { sunk = true; const rows = $("list").children; D.rivals.forEach(([n, p, end, left], i) => { rows[i].children[1].firstChild.style.width = `${100 * end / to.top}%`; rows[i].children[2].textContent = pct(end); if (left !== (side === "left")) { rows[i].classList.add("out"); rows[i].firstChild.title = `drives on the ${other}`; } });
+    rows[D.rivals.length].textContent = `After the clue. Dimmed: drives on the ${other}.`; }
   function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000, clock = performance.now(); if (fresh) fit(); moveCam(steps[at].photo, t, (clock - seen) / 1000); seen = clock;
     if (t < 20) drawPhoto(steps[at].photo, t, was, wasT); else if (fresh || still) drawPhoto(steps[at].photo, t);
-    if (t < 2 || fresh || still) { cur = G.blend(from, to, ease(t / 1.8)); G.draw(cur); }
-    const live = steps[at].photo === "cover" ? chances(t) : null; if (live || (moving && steps[at].photo === "cover")) react(live); moving = !!live; fresh = false; // a globe at rest is not redrawn
+    const late = mid && t >= SINK, s = late ? t - SINK : t; if (late && !sunk) { sink(); from = cur; }
+    if (s < 2 || fresh || still) { cur = G.blend(from, late || !mid ? to : mid, ease(s / 1.8)); G.draw(cur); } fresh = false; // a globe at rest is not redrawn
     if (playing && (performance.now() - t0) / 1000 > (steps[at].secs || 4)) { if (at < steps.length - 1) return show(at + 1); set(false); }
     if (t < 20 || playing) wake(); }
-  const liveRows = K && K.live ? K.live.names.map((n, i) => i).slice(0, 5) : [];
-  function react(live) { // the globe and the bars follow the test: every hexagon rises or sinks with its country
-    const L5 = K.live, p = live || L5.p[0], top = Math.max(...p, 0.01), rows = $("list").children;
-    G.draw({ ...cur, h: cur.h.map((v, i) => L5.own[i] < 0 ? v : v * p[L5.own[i]] / Math.max(1e-4, L5.p[0][L5.own[i]])) });
-    liveRows.forEach((c, i) => { rows[i].children[1].firstChild.style.width = `${100 * p[c] / top}%`; }); }
   const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
   function set(p) { playing = p; $("play").textContent = p ? "Pause" : at === steps.length - 1 ? "Replay" : "Play"; if (p) { was = null; t0 = performance.now(); from = cur; wake(); } }
   $("play").onclick = () => { if (!playing && at === steps.length - 1) show(0); set(!playing); };
