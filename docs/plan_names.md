@@ -33,3 +33,49 @@ The model also breaks the rule not to guess: it listed at least one city that is
 
 - The full idea, several shops plus road layout, can't be judged on these two sets: almost no photo shows it. It needs its own test set of town and suburb photos.
 - A single name lookup could still pay off here, because one distinctive name can move a photo a long way. With 6% of the photos, each would have to gain about 0.7 in log score (twice the probability on the true place) to reach the bar of 0.04.
+
+# Plan, step 1: look up single names
+
+Written 2026-12-25, before any map data was downloaded or any name looked up. Waiting for Alex's go.
+
+## Map data
+
+| Source | What it has | Download | Licence |
+|---|---|---|---|
+| **Overture Places** (chosen) | Shops, restaurants, hotels, sights and offices worldwide, with positions; its October 2026 summary says 88 million | about 12 GB (release 2026-12-16.0, or 2026-11-18.0 if that one has a problem) | CDLA Permissive 2.0 and Apache 2.0, by source |
+| **GeoNames, full list** (chosen) | Towns, villages and landmarks, with names in other languages. Today we only have towns over 15,000 people | 0.6 GB | CC BY 4.0 |
+| OpenStreetMap, US only | Street names, junctions, shops | 12.4 GB | ODbL; terms to be read before use |
+| OpenStreetMap, world | The same | 97 GB | the same |
+| Foursquare OS Places | Over 100 million places | needs an account and accepted terms | Apache 2.0 |
+
+Overture already includes Foursquare records, and is ready to search with DuckDB, which we have. OpenStreetMap is left for step 2, where road layout needs it. Street names are left out of step 1: only about 2% of the US photos and hardly any others show one. Everything goes to `M:/astrolabe/names`, which has 478 GB free. **Names from a photo are only ever looked up on this PC.**
+
+## How it works
+
+1. **Read.** The model copies out the names, as in the count.
+2. **Check the letters.** It reads the photo again in enlarged pieces. A name counts only if both readings agree, allowing a letter or two of difference in long names. This is meant to stop invented names such as a city that isn't in the photo.
+3. **Look up.** Match the name, ignoring case and accents, against places and towns. Names of one short or everyday word need a full match.
+4. **Turn it into a clue map.** For each hexagon: how common is this name among the places there? A name found everywhere gives a nearly flat map and changes nothing; a name found in one town points to it. A fixed share always stays spread over the whole world, because a shop may be missing from the data and a T-shirt can name a faraway place.
+5. **Combine** with the present map like any other clue, and list the matching spots with their distance and reason.
+
+## The steps, and when to stop
+
+| Step | Photos | Goes on if |
+|---|---|---|
+| A. Does the letter check work? | Everyday practice photos (`val`), about 2,000 read twice; 60 names checked by eye | at least 90% of the kept names are really in the photo |
+| B. Are the names in the data? | The same | at least 30% of the kept names have a match within 25 km of the true place, and at least three times as many as within 25 km of another photo's place in the same country |
+| C. Settings (matching, the share spread over the world) | The same, split by photographer: one half to choose, the other to confirm | the confirming half gains too |
+| D. Cheap check, once | Tune halves, both sets | the bar of `docs/plan_everyday.md`: everyday gain at least 0.04 with its range above zero, road low end no worse than -0.01 |
+| E. Test halves, once | Test halves | the clue rule, and Alex's word |
+
+The bar in D stays as it is, although only about 6% of the photos can gain. So a miss there can mean "too rare" and not "wrong"; the gain on the photos with a name is reported next to it. Also reported, without a bar: how often the right spot is on the list, and how often the first spot is within 1 km.
+
+## What could spoil it
+
+- **Age.** The photos are from 2004 to 2014 and the map data from 2026. Shops have closed since, so newer photos should do better than these.
+- **Small practice photos.** They are at most 500 pixels wide, so less can be read than in the tune photos.
+- **Few photos.** With about 6% of 1,499 everyday tune photos, some 90 photos by at most 99 photographers decide the result.
+
+## Privacy
+
+On this PC the list may show exact spots. A public demo keeps to areas unless Alex decides otherwise. Faces are blurred before anything is read, as always.
