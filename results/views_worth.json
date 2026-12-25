@@ -1,0 +1,99 @@
+{
+  "osv5m": {
+    "log_score": {
+      "whole": -3.5121977743875097,
+      "middle": -3.5284431705543273,
+      "today": -3.5536136973024623
+    },
+    "whole against middle": {
+      "gain": 0.01624539616681819,
+      "low": -0.02951435806754451,
+      "high": 0.06241089793062255,
+      "photos": 1000,
+      "countries": 182,
+      "photographers": 382,
+      "tries": 2
+    },
+    "whole against today": {
+      "gain": 0.0414159229149529,
+      "low": -0.008906658360202794,
+      "high": 0.09192912431715021,
+      "photos": 1000,
+      "countries": 182,
+      "photographers": 382,
+      "tries": 2
+    },
+    "more draws alone": {
+      "gain": 0.025170526748134706,
+      "low": 0.005680476108170904,
+      "high": 0.045530044484246496,
+      "photos": 1000,
+      "countries": 182,
+      "photographers": 382,
+      "tries": 2
+    },
+    "by share cut away": {
+      "under 10%": {
+        "photos": 3,
+        "gain": -0.059894839454918504
+      },
+      "10 to 30%": {
+        "photos": 508,
+        "gain": 0.03069915297915591
+      },
+      "over 30%": {
+        "photos": 489,
+        "gain": 0.0016971594514759588
+      }
+    }
+  },
+  "im2gps3k": {
+    "log_score": {
+      "whole": -3.10728432429805,
+      "middle": -3.237355778712781,
+      "today": -3.283927628364063
+    },
+    "whole against middle": {
+      "gain": 0.13007145441473048,
+      "low": 0.06036329202439031,
+      "high": 0.1936424362488955,
+      "photos": 1499,
+      "countries": 82,
+      "photographers": 99,
+      "tries": 2
+    },
+    "whole against today": {
+      "gain": 0.17664330406601275,
+      "low": 0.08824285880950998,
+      "high": 0.2527326551985549,
+      "photos": 1499,
+      "countries": 82,
+      "photographers": 99,
+      "tries": 2
+    },
+    "more draws alone": {
+      "gain": 0.046571849651282284,
+      "low": 0.016824117174199783,
+      "high": 0.0773034403030048,
+      "photos": 1499,
+      "countries": 82,
+      "photographers": 99,
+      "tries": 2
+    },
+    "by share cut away": {
+      "under 10%": {
+        "photos": 5,
+        "gain": -0.08165094889672594
+      },
+      "10 to 30%": {
+        "photos": 833,
+        "gain": 0.10108671976366901
+      },
+      "over 30%": {
+        "photos": 661,
+        "gain": 0.16819989008930153
+      }
+    }
+  },
+  "passes on": []
+}

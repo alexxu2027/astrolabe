@@ -463,7 +463,8 @@ Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `do
 ## Whole-photo views (Alex's go, evening of 2026-12-24)
 
 - Every image model sees only the middle square of a photo. `docs/plan_views.md` has the test and its bar: three squares instead of one, scored once on the tune halves.
-- `M:/astrolabe/runs/views.sh` runs `scripts/view_candidates.py` through the graphics card queue (8 photos first, then all; log `views.log`). It skips files that exist. Then `scripts/worth_views.py --dry`, and `scripts/worth_views.py` once. Record the result in the plan.
+- **Scored once on 2026-12-24: it does not pass and is not used.** Everyday photos gained a lot (+0.130, range +0.060 to +0.194). Road photos gained +0.016, but the low end was -0.030 against a bar of -0.01. Do not score it again. Using it on everyday photos only would be a new version and is **Alex's call** (end of `docs/plan_views.md`).
+- `bash /m/astrolabe/runs/night.sh` runs the remaining graphics card jobs one after another (vision-language questions, then PE features). Everything in it resumes.
 - **SigLIP 2 was dropped** from the everyday model: PE alone did as well (57.7% against 57.8%). Only PE features are being finished (`M:/astrolabe/runs/everyday/embed_pe_loop.sh`), so the settings search and the training must use `encoders=[pe]`.
 - `scripts/check_claims.py` recomputes the figures in the docs that had no saved source (`results/claims.json`). Still without one: the check by eye of 144 photos for faces, and the two quick checks in the driving-side model card (400 everyday photos, 200 turned photos).
 

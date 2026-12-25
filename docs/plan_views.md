@@ -30,4 +30,17 @@ If it passes, it goes to the test halves once, under the numbers of `docs/clue_r
 
 ## Result
 
-Not run yet.
+**Scored once on 2026-12-24. It does not pass, so it is not used** (`results/views_worth.json`). Average gain in log score, with the range for two tries:
+
+| Photos | Whole photo against the middle, same number of draws | Whole photo against today's setup | More draws alone |
+|---|---|---|---|
+| Road (1,000) | +0.016 (-0.030 to +0.062) | +0.041 (-0.009 to +0.092) | +0.025 (+0.006 to +0.046) |
+| Everyday (1,499) | **+0.130 (+0.060 to +0.194)** | +0.177 (+0.088 to +0.253) | +0.047 (+0.017 to +0.077) |
+
+- **Everyday photos clear their part of the bar easily.** The true place gets about 14% more probability on a typical photo.
+- **Road photos fail the second part.** The average went up slightly, but the low end is -0.030 and the bar was -0.01. So harm to road photos can't be ruled out. That is not the same as harm having been found.
+- **The bar was hard to meet with 1,000 road photos.** The range is about 0.05 wide on each side, so a true gain of the size measured here would usually fail too. That should have been worked out before the bar was set. It doesn't change the result.
+- **The built-in check could not be made.** Only 3 road and 5 everyday photos are nearly square.
+- **The middle view is not quite the published one.** This test crops before shrinking and the published run shrinks before cropping, about half a pixel apart. For the OSV-5M model that moves a typical everyday answer by 9% of its probability. On 24 photos, rerunning each way gave its recorded numbers exactly. All three versions here crop the same way, so the comparison is fair.
+
+**What this leaves open, for Alex to decide:** using the whole photo only where the road-photo switch says it is an everyday photo, so road photos stay as they are. That idea comes from seeing this result, so it is a new version. It would need its own written plan, and only the untouched test halves could judge it.

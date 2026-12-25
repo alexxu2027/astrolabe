@@ -55,7 +55,7 @@ It is a ConvNeXt-tiny, trained with a hand-written PyTorch loop on one 8 GB grap
 
 **Checking the explanation, not only the answer.** For the replay I hid one square of a photo at a time, in 180 places, and ran everything again. My first rule put brackets on patches of plain sky. The reason was that hiding *any* square in the middle cost 23 to 59 points of certainty, and no spot reliably cost more than another. So the replay marks nothing and says so.
 
-The same test showed something useful. Hiding the sides changed almost nothing, because every image model cuts the photo to its middle square. Whether looking at the whole photo helps is [being tested](plan_views.md), with the pass mark written first.
+The same test showed something useful. Hiding the sides changed almost nothing, because every image model cuts the photo to its middle square. I then [tested looking at the whole photo](plan_views.md), with the pass mark written first. It clearly helped on everyday photos, but on road photos the test could not rule out harm, so it did not pass and is not in use.
 
 ## What didn't work
 
