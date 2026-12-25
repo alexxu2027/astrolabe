@@ -36,7 +36,7 @@ left out and everything is written to results/without_drive_side/ instead, so
 the two can be compared (scripts/judge_clue.py). A clue that isn't in use yet is
 tried with --with, which writes to results/with_<clue>/ and changes nothing else.
 
-Usage: uv run python scripts/fuse.py [--workers 4] [--without drive_side | --with poles]
+Usage: uv run python scripts/fuse.py [--workers 4] [--without drive_side | --with everyday]
 """
 
 from __future__ import annotations
@@ -65,6 +65,7 @@ from astrolabe.hexmap import Base, cell_area_km2, num_cells  # noqa: E402
 from astrolabe.sources import (  # noqa: E402
     CLUE_MASS,
     CLUE_MAX,
+    EVERYDAY_ONLY,
     EVERYDAY_PROMPTS,
     IMAGE_SOURCES,
     LABELS,
@@ -356,6 +357,9 @@ def main() -> None:
 
     with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(base, country_cells, settings, None, TRAINED_SOURCES)) as ex:
         for name in ["streetclip"] + TEXT_SOURCES + TRAINED_SOURCES:
+            if name == "everyday":  # comes as a finished map, with a background of its own
+                settings[name] = {"background": "its own"}
+                continue
             per_d = {}
             for d in DATASETS:
                 t = data[d]["truth"]
@@ -373,6 +377,7 @@ def main() -> None:
     settings["place"]["bandwidth_km"] = PLACE_BANDWIDTH_KM
     # A source that never fired on a tune photo can't be weighted: it is fixed at 0.
     usable = np.array([settings[n].get("tune_photos_fired", 10**9) >= 10 for n in SOURCES])
+    both = np.concatenate([usable & ~np.isin(SOURCES, list(EVERYDAY_ONLY)), usable])  # road recipe, everyday recipe
     print("settings:", json.dumps(settings))
 
     # 4. Stacks for every photo.
@@ -427,7 +432,7 @@ def main() -> None:
     recipes, tune_obj = {}, {}
     for name in ["learned", "zero-shot", "constant"]:
         gp = gated_pool(g_tune[name])
-        r = gp.fit(mask=np.concatenate([usable, usable]))
+        r = gp.fit(mask=both)
         recipes[name] = r.reshape(2, K)
         tune_obj[name] = -gp.objective(r)[0]
         del gp
@@ -449,7 +454,7 @@ def main() -> None:
                 for i in pick]
         rows += [published[d][i][2] for i in pick]
         a += [1.0 / len(pick)] * len(pick)
-    recipes["whole photo"] = Pool(sts, rows, a).fit(mask=np.concatenate([usable, usable])).reshape(2, K)
+    recipes["whole photo"] = Pool(sts, rows, a).fit(mask=both).reshape(2, K)
     del sts
     best = max(["learned", "zero-shot"], key=lambda n: tune_obj[n])
     print("chosen switch:", chosen, f"(by design; {best} is best by tune score)")
@@ -459,7 +464,7 @@ def main() -> None:
     groups = {n: [k] for k, n in enumerate(SOURCES) if usable[k]}
     groups["all text clues"] = [k for k, n in enumerate(SOURCES) if n in TEXT_SOURCES]
     for name, ks in groups.items():
-        mask = np.concatenate([usable, usable])
+        mask = both.copy()
         mask[ks] = False
         mask[[K + k for k in ks]] = False
         ablations[name] = gp.fit(mask=mask)

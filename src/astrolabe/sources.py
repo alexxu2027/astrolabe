@@ -34,7 +34,8 @@ LABELS = {"plonk": "PLONK (road)", "plonk_yfcc": "PLONK (Flickr)", "osv5m_baseli
           "geoclip": "GeoCLIP", "streetclip": "StreetCLIP countries", "script": "Text: writing system",
           "language": "Text: language", "web_phone": "Text: web endings and phone codes",
           "place": "Text: place names", "drive_side": "Driving side (our model)",
-          "poles": "Utility poles (our model)", "all text clues": "all text clues"}
+          "poles": "Utility poles (our model)", "everyday": "Everyday photos (our model)",
+          "all text clues": "all text clues"}
 
 PLACE_BANDWIDTH_KM = 50
 LANG_MIN_CONF = 0.6
@@ -103,7 +104,21 @@ def load_pole_clues(ds_name: str, ids: list[str], codes) -> list[dict | None]:
     return [pole_clue(dict(zip(names, t.loc[i, names].astype(float))), codes) if t.at[i, "poles"] else None for i in ids]
 
 
-TRAINED_LOADERS = {"drive_side": load_side_clues, "poles": load_pole_clues}
+def load_everyday_maps(ds_name: str, ids: list[str], codes) -> list[dict | None]:
+    """Our everyday-photo model's maps in the order of ids, from scripts/predict_everyday.py. A missing photo is an error."""
+    from .datasets import BLURRED
+
+    with np.load(BLURRED / "everyday" / f"{ds_name}.npz", allow_pickle=False) as z:
+        d = {k: z[k] for k in z.files}
+    at = {p: i for i, p in enumerate(d["ids"].tolist())}
+    cut = lambda i: slice(d["start"][i], d["start"][i + 1])
+    return [{"cells": d["cells"][cut(at[p])].copy(), "probs": d["probs"][cut(at[p])].copy(), "background": float(d["background"][at[p]])}
+            for p in ids]
+
+
+TRAINED_LOADERS = {"drive_side": load_side_clues, "poles": load_pole_clues, "everyday": load_everyday_maps}
+# Kept out of the road recipe: on road photos it only helped for photographers it trained on (docs/plan_everyday.md).
+EVERYDAY_ONLY = {"everyday"}
 
 
 def add_trained_clues(texts: list[dict | None], ds_name: str, ids: list[str], codes) -> list[dict | None]:
@@ -124,6 +139,8 @@ def text_map(name: str, payload, background: float, base: Base, country_cells) -
     """A text or trained clue's map, or None when it didn't fire."""
     if payload is None:
         return None
+    if name == "everyday":  # already a map, with the background it was tuned with
+        return HexMap(res=base.res, cells=payload["cells"], probs=payload["probs"], background=payload["background"], base=base)
     if name == "place":
         lats, lons, pops = np.array(payload["points"]).T
         return from_points(lats, lons, np.maximum(pops, 1.0), res=base.res, bandwidth_km=PLACE_BANDWIDTH_KM,

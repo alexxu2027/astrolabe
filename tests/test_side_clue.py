@@ -111,3 +111,10 @@ def test_saved_recipe_matches_the_sources_in_use():
 
     model = json.loads((ROOT / "results" / "fusion_model.json").read_text(encoding="utf-8"))
     assert model["sources"] == SOURCES and len(model["recipes"]["road"]) == len(SOURCES)
+
+
+def test_a_finished_map_goes_into_the_fusion_unchanged():
+    cells = np.array([next(iter(CELLS["FR"])), next(iter(CELLS["GB"]))])
+    m = text_map("everyday", {"cells": cells, "probs": np.array([0.7, 0.2]), "background": 0.1}, "its own", BASE, CELLS)
+    assert m.prob_of_cell(cells[0]) == pytest.approx(0.7 + 0.1 * BASE.values(cells[:1])[0])
+    assert m.base is BASE and stack([m, None]).logp.shape[1] == 2
