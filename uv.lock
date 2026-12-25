@@ -141,6 +141,9 @@ train = [
     { name = "tensorboard" },
     { name = "timm" },
 ]
+vlm = [
+    { name = "bitsandbytes" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -151,6 +154,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "babel", marker = "extra == 'clues'" },
+    { name = "bitsandbytes", marker = "extra == 'vlm'", specifier = ">=0.51.0" },
     { name = "diff-plonk", marker = "extra == 'priors'" },
     { name = "duckdb", marker = "extra == 'train'", specifier = ">=2.0.1" },
     { name = "easyocr", marker = "extra == 'clues'" },
@@ -181,7 +185,7 @@ requires-dist = [
     { name = "tqdm" },
     { name = "wordfreq", marker = "extra == 'clues'" },
 ]
-provides-extras = ["priors", "clues", "train"]
+provides-extras = ["priors", "clues", "train", "vlm"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -196,6 +200,26 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/32/44/744169ce3677a541439bc9506ef08bd85674e9d6e3895ebe5a87ff65fb7a/babel-2.19.0.tar.gz", hash = "sha256:fddd2cbbbac7c299af3c2880be23609c331bd94f0912baca6cb0abfe054dfc27", size = 10695455, upload-time = "2026-11-24T20:14:32.427Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/71/3b/ddf4b07be846bfa361683729b5948c9c61a87fbdf09e69540d8e586bb7c5/babel-2.19.0-py3-none-any.whl", hash = "sha256:6d49734aed1d595b2c065d012174df8c83964692f26fc461702281634dd7555b", size = 10983582, upload-time = "2026-11-24T20:14:30.163Z" },
+]
+
+[[package]]
+name = "bitsandbytes"
+version = "0.51.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "packaging" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'AMD64' and sys_platform == 'win32') or (sys_platform != 'darwin' and sys_platform != 'win32')" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/72/3d/43877354a9146e713fc331db7267c77df4f3573a37ceef7ac7fa7147c79b/bitsandbytes-0.51.0-py3-none-macosx_14_0_arm64.whl", hash = "sha256:e512a66bf8d0f9854a8e579c43be8e427a8097bd5c3cb04abb8bbf1dee907064", size = 124581, upload-time = "2026-12-11T18:34:59.542Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/c6/8e03656135aa0cc1a03af09f41ca80ce079dcaf6e53d6ba6db12e728d1bf/bitsandbytes-0.51.0-py3-none-manylinux_2_24_aarch64.whl", hash = "sha256:93134af58ea791c372a9f6cfc63b63ca375d88956e21b87ed15ea61c37540a5f", size = 23344768, upload-time = "2026-12-11T18:35:02.395Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/15/89ced4ff66a257326286e1bc0e95066d880fb468c3d376dbbec6300745bf/bitsandbytes-0.51.0-py3-none-manylinux_2_24_x86_64.whl", hash = "sha256:9ba3e1fdb5744408447501cdd47f65a348fe32701f4e93dc15e4896bff678fe4", size = 50225216, upload-time = "2026-12-11T18:35:06.774Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/8a/860351ae531add1f770492d6adb8d61a08457e23222acae434bb6a301e65/bitsandbytes-0.51.0-py3-none-win_amd64.whl", hash = "sha256:e4b144f135cdab7d3bb0ca9deca9522d1a5736f636091352d5f1e0f30202c037", size = 44313230, upload-time = "2026-12-11T18:35:12.211Z" },
+    { url = "https://files.pythonhosted.org/packages/21/2f/d346fd525678e7ca2d9bd7a99262f5dd697defb411eedeaa404bb05b2149/bitsandbytes-0.51.0-py3-none-win_arm64.whl", hash = "sha256:3b9afa68cbcc62336bb4395af91f5ca4f8fd08ffdf8aee09891063411c761eda", size = 4214409, upload-time = "2026-12-11T18:35:15.541Z" },
 ]
 
 [[package]]

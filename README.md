@@ -40,10 +40,11 @@ Each guess is scored by its great-circle distance from the true spot. The report
 Requires [uv](https://docs.astral.sh/uv/). On Windows x64 it installs the CUDA 13.2 build of PyTorch and uses an NVIDIA GPU if there is one. On Windows on ARM it runs natively on the CPU (Python 3.13, ARM64 PyTorch).
 
 ```
-uv sync --extra priors
+uv sync --extra priors --extra clues
 uv run python scripts/fetch_osv5m.py            # OSV-5M test labels + one image shard (~2.4 GB)
 uv run python scripts/fetch_osv5m_baseline.py   # OSV-5M baseline code, pinned commit
 uv run python scripts/make_sample.py            # fixed 2,000-image country-balanced sample
+uv run python scripts/find_faces.py --dataset osv5m   # faces to blur; no photo is opened without this
 uv run python scripts/run_prior.py --prior plonk   # also geoclip, streetclip, osv5m_baseline
 uv run python scripts/score.py                  # metrics and results/comparison.md
 uv run pytest

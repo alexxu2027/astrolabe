@@ -2,7 +2,17 @@
 
 Start here when picking the project back up.
 
-## Where things stand (2026-12-11)
+## Where things stand (2026-12-24)
+
+- **Phases 1 to 3 are done and in `main`.** Four image models, probability maps on hexagons, and one combined map with a plain-English "why". All published numbers are from the rerun with faces blurred (2026-12-22).
+- **Phase 4 is in progress on `phase4-wip`.** Of our own clues, the driving side is in the map. Poles were trained and left out, and road lines were stopped before training: neither improved the map.
+- **Now: a model for everyday photos and an open vision-language model.** See "Everyday-photo model" below and `docs/plan_everyday.md`.
+- **Direction (Alex):** it must work on photos people take, not only road photos, so every result is reported on both test sets.
+- **Waiting for Alex's word:** merging Phase 4 to `main`, GitHub Pages, and opening the sealed sets.
+
+This file is a log. Older sections describe how things were on their date.
+
+### How it stood on 2026-12-11
 
 **Phase 3 is done and merged into `main`** (Alex approved 2026-12-11). Steps 3a to 3d are done: a second test set of everyday Flickr photos (Im2GPS3k) with all five image models run on it, real country borders with a land-only background for the maps, a fusion engine that combines every model into one explained map, a road-photo switch that blends two sets of fusion weights per photo (reaches the ceiling: as good as being told the photo type), and text clues from OCR (built and measured; they rarely fire on these photos, so they add little yet). 3e is done too: the page shows the combined map by default with a plain-English "why" line per photo. **Phase 4 is in progress** (Alex said go 2026-12-21; see "Phase 4 progress" below). 4a, 4b and 4c are done. Plans live on branch `phase4-wip`. See "Phase 3" below. Direction change from Alex: the product must work on photos people take, not only road photos, so every result from here on is reported on both test sets.
 
@@ -34,7 +44,7 @@ Notes for reading these numbers:
 ## Environment
 
 - Laptop: native ARM64 Python 3.13 via uv (`.python-version`). PyTorch 2.15 CPU from the PyTorch index, which has win_arm64 wheels for Python 3.11 to 3.13 only (not 3.14+).
-- Desktop (RTX 3050, 8 GB): `pyproject.toml` gives Windows x64 the CUDA 13.2 build of PyTorch 2.15 (`+cu132`), the only CUDA build of 2.15 for Windows. Before this fix every machine got the CPU build, so the 3050 sat idle. Check with `uv run python -c "import torch; print(torch.cuda.is_available())"`. Repo lives at `C:\Users\Alex Xu\code\astrolabe` there.
+- Desktop (RTX 3050, 8 GB): `pyproject.toml` gives Windows x64 the CUDA 13.2 build of PyTorch 2.15 (`+cu132`), the only CUDA build of 2.15 for Windows. Before this fix every machine got the CPU build, so the 3050 sat idle. Check with `uv run python -c "import torch; print(torch.cuda.is_available())"`. Big files are in `M:\astrolabe` there.
 - **torchvision has no Windows ARM wheel.** `pyproject.toml` drops it on Windows ARM only. GeoCLIP needs it just for its training dataloader, which is never imported. x64 machines get it from the same PyTorch index as torch.
 - Data lives in `data/` (gitignored): `data/osv5m/test.csv` (labels for all 210k test images) and `data/osv5m/images/test/00/` (shard 00, 50,000 images). The 2.25 GB zip is still there and can be deleted.
 - Model weights download to the Hugging Face cache on first run (CLIP ViT-L/14, about 1.7 GB).
@@ -42,10 +52,11 @@ Notes for reading these numbers:
 ## How to rerun
 
 ```
-uv sync --extra priors
+uv sync --extra priors --extra clues
 uv run python scripts/fetch_osv5m.py
 uv run python scripts/fetch_osv5m_baseline.py
 uv run python scripts/make_sample.py
+uv run python scripts/find_faces.py --dataset osv5m
 for p in geoclip streetclip plonk osv5m_baseline; do uv run python scripts/run_prior.py --prior $p; done
 uv run python scripts/score.py
 uv run pytest
@@ -380,9 +391,9 @@ Decisions waiting for Alex:
 
 1. Done: the everyday sealed set. Still open: add photos of Alex's own as a separate small set if offered (kept on this PC).
 2. Rerun Phases 1 to 3 with faces blurred, as the new baseline. `uv run python scripts/rerun_all.py` does every step in order, picks up where it stopped, and won't start while a game holds the graphics card; `--list` shows progress and `--compare` writes the before and after table.
-3. Before fusing driving side: `uv run python scripts/train_folds.py` trains five versions, each skipping a fifth of the countries (43,317 photos per group), so every photo is judged by a model that never saw its country. About 80 minutes each; needs a free graphics card; safe to stop and restart. **Written and tried for two steps on the processor, not trained yet.**
+3. Before fusing driving side: `uv run python scripts/train_folds.py` trains five versions, each skipping a fifth of the countries (43,317 photos per group), so every photo is judged by a model that never saw its country. About 80 minutes each; needs a free graphics card; safe to stop and restart. **Done 2026-12-23.**
 4. The rule for keeping a clue is in `docs/clue_rule.md` (code: `src/astrolabe/keep.py`), written before any trained clue was fused. `fuse.py` now also saves each test photo's score to `data/blurred/` so clues can be compared photo by photo.
-5. Then calibrate, including "not sure" when no road is visible.
+5. Calibration: done 2026-12-22 (`scripts/confidence.py`, under "Confidence" below).
 
 ### Ready for the driving-side clue (2026-12-22)
 
@@ -404,7 +415,7 @@ A full outside review of the repo came first. What changed, and what was measure
 - **The scene model reads land cover in unseen countries, not soil or distance to the sea; climate is unclear** (`scripts/check_scene.py`, `results/scene.json`). It is not in the fusion. If any of it is tried as a clue, land cover first, and climate only under the clue rule.
 - **Clue code tried at full size.** `fuse.py`, `fuse.py --clue drive_side` and `judge_clue.py` ran on all photos with random made-up clue answers. The rule refused that clue (gain -0.002), and the main process peaked at 5.4 GB, with or without it. `fuse.py --clue` writes to `results/with_drive_side/`; `why.py` mentions the side when the model is at least 80% sure.
 - **Versions pinned** in `src/astrolabe/pins.py`; every loader was run once with its pin. **GitHub Actions** runs ruff and the tests on every push.
-- **Still missing:** nothing can score a sealed set yet. That needs a scorer that loads the finished settings and can't refit anything.
+- **Sealed sets:** the scorer that was missing here is now `scripts/open_sealed.py` (see below).
 
 ### Object trial (2026-12-23): poles pass, signs and bollards don't
 
@@ -432,9 +443,10 @@ A full outside review of the repo came first. What changed, and what was measure
 Plan, bars and the list of scored versions: `docs/plan_everyday.md`. Photos: `docs/data_yfcc.md`. Vision-language model: `docs/vlm_trial.md`.
 
 - **Power cut on 2026-12-24 at about 10:34.** All jobs stopped. The newest photo archives, the PE features and the saved everyday answers were checked and are readable; only the unfinished photo batch 016 was lost. Restarted at about 16:50.
-- **Track A, photos:** 16 of 26 batches were done at the restart. `scripts/fetch_yfcc.py fetch` carries on with the first unfinished batch; `check` runs after it.
-- **Track B, our own model:** `M:/astrolabe/runs/everyday/embed_loop.sh` makes features for each batch as it arrives. A settings search on `val` (`scripts/sweep_everyday.py`, log `sweep_e1.log`) is queued. The numbers in it come from the batches that had features when it ran, so the final choice needs all 26. No version has been chosen.
-- **Track C, vision-language model:** `scripts/ask_vlm.py` is finishing the practice photos (`everyday_b`, then the `clues` question on `everyday_a`), then asks about the tune halves. Asking isn't scoring: settings must be fixed from practice photos in `results/vlm_settings_C1.json` before `scripts/worth_vlm.py --try 1`. bitsandbytes 0.51.0 is installed here but not listed in `pyproject.toml` yet.
+- **Track A, photos: done (2026-12-24, 19:17).** All 26 batches, 250,502 photos by 37,582 photographers. The checks passed: no photographer in two splits or in Im2GPS3k, no near-copy of a test photo left. Six train photos look like a `val` or `dev` photo and are left out when the photos are loaded.
+- **Track B, our own model:** `M:/astrolabe/runs/everyday/embed_loop.sh` makes features for each batch. The first settings search (`sweep_e1.log`) used part of the photos: learning by heart is the main problem, and a slower learning rate was best. It has to be repeated on all 26 batches before a version is chosen.
+- **Track C, vision-language model:** the practice photos are done and the settings are fixed in `results/vlm_settings_C1.json` (see `docs/vlm_trial.md`). `scripts/ask_vlm.py` is asking about the tune halves (log `M:/astrolabe/runs/vlm/tune_C1.log`). When every photo has an answer: `scripts/worth_vlm.py --try 1 --dry`, then without `--dry`, once. It needs `uv sync --extra vlm`.
+- **Animated explainer (Alex's idea, private for now):** one road photo from Jamaica, step by step, with brackets only where the evidence maps show something. `scripts/evidence.py` makes those maps; no page yet.
 - **Restarting:** every job skips what is finished. Run graphics card jobs through `scripts/gpu.py`; tickets left by dead jobs clear themselves.
 - **Blur check:** `ask_vlm.py` now opens photos through `everyday.open_photo`. `fetch_yfcc.py` is on the test's exempt list: it blurs before saving, and only fingerprints test photos to leave out near-copies.
 

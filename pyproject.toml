@@ -47,6 +47,8 @@ train = [
     "tensorboard>=2.22.0",
     "timm>=1.0.32",
 ]
+# The vision-language trial (docs/vlm_trial.md). Needs an NVIDIA card.
+vlm = ["bitsandbytes>=0.51.0"]
 
 [dependency-groups]
 dev = ["pytest", "ruff>=0.14"]
