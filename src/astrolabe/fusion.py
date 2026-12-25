@@ -162,9 +162,14 @@ class Pool:
         a = np.ones(len(stacks)) if image_weights is None else np.asarray(image_weights, float)
         self.a = a / a.sum()
 
+    def _sum(self, w, step: int = 500_000) -> np.ndarray:
+        """logp @ w in full precision, a block at a time: the table can be many GB, and a float32 one is copied to multiply."""
+        w = np.asarray(w, float)
+        return np.concatenate([self.logp[i:i + step] @ w for i in range(0, len(self.logp), step)])
+
     def log_scores(self, w) -> np.ndarray:
         """Log probability of the true cell, per photo."""
-        s = self.logp @ np.asarray(w, float)
+        s = self._sum(w)
         x = s + self.log_counts
         m = np.maximum.reduceat(x, self.starts)
         lse = m + np.log(np.add.reduceat(np.exp(x - m[self.seg]), self.starts))
@@ -172,14 +177,14 @@ class Pool:
 
     def objective(self, w) -> tuple[float, np.ndarray]:
         """Minus the weighted mean log score, and its gradient."""
-        s = self.logp @ w
+        s = self._sum(w)
         x = s + self.log_counts
         m = np.maximum.reduceat(x, self.starts)
         e = np.exp(x - m[self.seg])
         z = np.add.reduceat(e, self.starts)
         lse = m + np.log(z)
         q = e / z[self.seg]  # each row's share of its photo's probability
-        expected = np.add.reduceat(q[:, None] * self.logp, self.starts)
+        expected = np.stack([np.add.reduceat(q * self.logp[:, k], self.starts) for k in range(self.logp.shape[1])], 1)
         grad = self.a @ (self.logp[self.true] - expected)
         return -float(self.a @ (s[self.true] - lse)), -grad
 
@@ -352,6 +357,7 @@ def gated(logp: np.ndarray, g: float) -> np.ndarray:
     the everyday recipe in the last K, because g*L@w_road + (1-g)*L@w_every
     is the log-pool with blended weights. Still concave, so still a unique fit.
     """
+    g = float(g)  # a plain number keeps a float32 table float32, at half the memory
     return np.concatenate([g * logp, (1 - g) * logp], axis=1)
 
 

@@ -412,6 +412,8 @@ def main() -> None:
     for d in DATASETS:
         weights[f"tuned on {d} only"] = pool([d], "tune").fit(mask=usable)
     print({k: np.round(v, 3).tolist() for k, v in weights.items()})
+    one_obj = -tune_both.objective(weights["one system"])[0]
+    del tune_both  # large
 
     # 5b. The road-photo switch. Two versions: a classifier on the StreetCLIP embedding, and a
     # zero-shot one from text prompts (2 numbers, so it can't learn camera quirks of the test sets).
@@ -436,7 +438,6 @@ def main() -> None:
         recipes[name] = r.reshape(2, K)
         tune_obj[name] = -gp.objective(r)[0]
         del gp
-    one_obj = -tune_both.objective(weights["one system"])[0]
     print(f"tune log score: one system {one_obj:.4f}, constant switch {tune_obj['constant']:.4f} (should match), "
           f"learned {tune_obj['learned']:.4f}, zero-shot {tune_obj['zero-shot']:.4f}")
     # The zero-shot switch is used even though the learned one scores ~1% higher on the tune halves.
@@ -455,7 +456,7 @@ def main() -> None:
         rows += [published[d][i][2] for i in pick]
         a += [1.0 / len(pick)] * len(pick)
     recipes["whole photo"] = Pool(sts, rows, a).fit(mask=both).reshape(2, K)
-    del sts
+    del sts, rows
     best = max(["learned", "zero-shot"], key=lambda n: tune_obj[n])
     print("chosen switch:", chosen, f"(by design; {best} is best by tune score)")
     # What each source adds to the switched system: drop it from both recipes and refit.
