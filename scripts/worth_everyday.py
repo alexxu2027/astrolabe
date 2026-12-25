@@ -14,8 +14,8 @@ import torch
 from train_everyday import DEV, Maps, scaled
 
 from astrolabe.datasets import ROOT
-from astrolabe.everyday import FEATURES, RUNS, to_hexmap
-from astrolabe.worth import load, worth
+from astrolabe.everyday import FEATURES, RUNS, load_road, to_hexmap
+from astrolabe.worth import compare, load, worth
 
 
 def maps_for(m: Maps, s: dict, ds: str) -> dict:
@@ -29,6 +29,16 @@ def maps_for(m: Maps, s: dict, ds: str) -> dict:
         p = m.full(ans, {**s, "background": 0.0}, slice(i, i + 128)).cpu().numpy()
         out |= {k: to_hexmap(row, s["background"], m.grid, d["base"]) for k, row in zip(d["ids"][i:i + 128], p)}
     return out
+
+
+def road_groups(maps: dict) -> dict:
+    """The road gain apart for photographers our model trained on: most road tune photos are by them, which can flatter it."""
+    d, r = load("osv5m"), load_road()
+    known = np.isin(np.asarray(d["photographer"], str), r["who"][r["split"] == "train"].astype(str).unique())
+    before, after, _ = compare(d["maps"], [maps[i] for i in d["ids"]], d["lat"], d["lon"], d["photographer"])
+    g = after - before
+    return {k: {"photos": int(m.sum()), "gain": float(g[m].mean()) if m.any() else None}
+            for k, m in (("photographer in our training photos", known), ("photographer new to our model", ~known))}
 
 
 def main() -> None:
@@ -48,6 +58,8 @@ def main() -> None:
     if DEV == "cuda":
         torch.cuda.empty_cache()
     out = {"version": args.name, "settings": s, **worth(new, tries=args.k)}
+    file.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")  # saved first: the try is now used
+    out["road_by_photographer"] = road_groups(new["osv5m"])
     file.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(out, indent=2))
 

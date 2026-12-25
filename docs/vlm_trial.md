@@ -44,3 +44,5 @@ Everyday practice photos, fitted on `a` and checked on `b` (400 each, no photogr
 - The settings are in `results/vlm_settings_C1.json`, written before any tune photo was asked about. Backgrounds from 0.001 to 0.01 scored the same to within 0.003; 0.01 was taken as the safest when the model is badly wrong.
 - Road practice photos were not used to fit these: the source is meant for everyday photos.
 - 42.5% is not comparable with the combined map's 68.6%, which is measured on other photos.
+
+**A difference to keep in mind:** the everyday practice photos are at most 500 px on the long side, the everyday tune photos are usually about 1,024 px (shrunk to 768 x 768 pixels in all before asking). The model sees more detail in the tune photos than in the ones its settings were fitted on, so the settings may be a little too cautious there. Noted before any score.

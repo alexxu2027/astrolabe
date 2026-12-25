@@ -32,6 +32,8 @@ def main() -> None:
     t, bank = time.time(), Bank(encoders, layers, args.kinds)
     photos = bank.df.groupby(["kind", "split"]).size()
     print(photos.to_string(), flush=True)
+    if bank.missing:
+        print(f"NOTE: {bank.missing:,} photos have no features yet, so this is a partial search", flush=True)
     log, rows = RUNS / "sweep.jsonl", []
     log.parent.mkdir(parents=True, exist_ok=True)
     done = {json.dumps([r["cfg"], r["photos"]]): r for r in map(json.loads, log.open(encoding="utf-8"))} if log.exists() else {}

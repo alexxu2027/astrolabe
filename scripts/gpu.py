@@ -20,9 +20,14 @@ QUEUE = BIG / "gpu_queue"  # a ticket per waiting job, named by the time it join
 
 
 def card_free() -> float:
+    """Free memory in GB. 0 if the card doesn't answer (it fails while the PC goes to sleep), so the job keeps waiting."""
     ask = ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"]
-    r = subprocess.run(ask, capture_output=True, text=True, check=True)
-    return int(r.stdout.split()[0]) / 1024
+    try:
+        r = subprocess.run(ask, capture_output=True, text=True, check=True, timeout=60)
+        return int(r.stdout.split()[0]) / 1024
+    except (subprocess.SubprocessError, OSError, ValueError, IndexError) as e:
+        print(f"[gpu] the card gave no answer ({type(e).__name__}); asking again", flush=True)
+        return 0.0
 
 
 def ram_free() -> float:

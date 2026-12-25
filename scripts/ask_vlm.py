@@ -105,6 +105,15 @@ def saved(path) -> dict:
     return out
 
 
+def end_last_line(path) -> None:
+    """A stop in the middle of a line would otherwise glue the next answer to it, and both would be lost."""
+    if path.exists() and path.stat().st_size:
+        with path.open("rb+") as f:
+            f.seek(-1, 2)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+
+
 def codes() -> list[str]:
     from astrolabe.borders import Borders
     return sorted(Borders().cells(3))
@@ -135,6 +144,7 @@ def main() -> int:
             blank = f.with_suffix(".blank.json")
             if not blank.exists():
                 blank.write_text(json.dumps(np.round(w.countries(None, PROMPTS[ask]), 4).tolist()), encoding="utf-8")
+        end_last_line(f)
         done, spent, n = saved(f), 0.0, 0
         with f.open("a", encoding="utf-8") as out:
             for i in ids:

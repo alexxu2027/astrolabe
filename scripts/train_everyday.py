@@ -69,6 +69,8 @@ class Bank:
                         got.append(z["x"][:, list(layers)])
             parts[e] = (pd.Index(np.concatenate(got_ids)), np.concatenate(got))
             ids = parts[e][0] if ids is None else ids.intersection(parts[e][0])
+        self.missing = int((~df["id"].isin(ids)).sum())  # photos without features from every encoder
+        self.found = len(df) - self.missing
         df = df[df["id"].isin(ids)].reset_index(drop=True)
         assert df["id"].is_unique
         # The same few photos of a busy photographer every time: the order comes from the photo's id.
@@ -182,6 +184,7 @@ class Maps:
         self.centres = np.degrees(np.stack([np.arctan2(c[:, 2], np.hypot(c[:, 0], c[:, 1])), np.arctan2(c[:, 1], c[:, 0])], 1))
         self.spread = spread_matrix(self.class_of, self.rows[tr], grid.values, cfg.smooth).to(DEV)
         codes = pd.Categorical(df["country"], categories=sorted(df["country"].iloc[tr].unique()))
+        self.head_countries = list(codes.categories)
         country = torch.tensor(np.maximum(codes.codes, 0), device=DEV, dtype=torch.long)  # only used for training photos
         self.head = train_head(self.x, df, tr, torch.tensor(np.maximum(cls, 0), device=DEV), cfg, self.centres,
                                len(codes.categories), country, tb)
@@ -193,6 +196,7 @@ class Maps:
     def save(self, file, settings: dict) -> None:
         torch.save({"head": self.head.state_dict(), "how": self.how, "class_of": torch.tensor(self.class_of),
                     "centres": torch.tensor(self.centres), "gallery": self.gallery, "gallery_rows": self.gallery_rows, "settings": settings,
+                    "countries": self.head_countries,
                     "cfg": OmegaConf.to_yaml(self.cfg)}, file)
 
     @classmethod
@@ -207,6 +211,7 @@ class Maps:
         w = ck["head"]
         m.head = Head(w["body.0.weight"].numel(), len(ck["centres"]), len(w["countries.weight"]), m.cfg.hidden, m.cfg.drop).to(DEV).eval()
         m.head.load_state_dict(w)
+        m.head_countries = ck.get("countries")  # which country each of the head's numbers is; older files lack it
         return m, ck["settings"]
 
     def answers(self, x: torch.Tensor, who=None):
@@ -361,6 +366,8 @@ def main(cfg: DictConfig) -> None:
     folder = RUNS / cfg.name
     folder.mkdir(parents=True, exist_ok=True)
     bank = Bank(cfg.encoders, cfg.layers)
+    if bank.missing > 0.001 * bank.found and not cfg.get("partial", False):
+        raise SystemExit(f"{bank.missing:,} photos have no features yet; finish embed_photos.py, or say +partial=true for a trial")
     grid, kernel = prepare(cfg.kernel_km)
     tb = SummaryWriter(folder / "tb")
     out, m, details = run(bank, cfg, grid, kernel, tb, dev=bool(cfg.get("dev", False)))

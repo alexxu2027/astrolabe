@@ -100,7 +100,12 @@ def main(cfg: DictConfig) -> None:
     cls = m.class_of[rows]
     split = df["split"].to_numpy()
     tr = np.flatnonzero((split == "train") & (cls >= 0))
-    codes = {c: k for k, c in enumerate(sorted(df["country"][split == "train"].unique()))}
+    if not m.head_countries:  # the numbers must mean the same countries as in the head we start from
+        raise SystemExit(f"{cfg.start} was saved without its list of countries; train it again")
+    codes = {c: k for k, c in enumerate(m.head_countries)}
+    new = set(df["country"][split == "train"]) - set(codes)
+    if new:
+        raise SystemExit(f"{cfg.start} never saw {len(new)} of these countries; train it again on all the photos")
     country = torch.tensor(df["country"].map(codes).fillna(0).to_numpy(np.int64), device="cuda")
     cls_t = torch.tensor(np.maximum(cls, 0), device="cuda")
     soft = soft_targets(torch.load(RUNS / cfg.start / "model.pt", weights_only=True)["centres"].cpu().numpy(), cfg.soft_km).cuda()
