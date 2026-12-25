@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Astrolabe reads one photo</title>
+<style>
+  :root { --bg:#f6f6f4; --panel:#fff; --ink:#191919; --soft:#666; --line:#e2e2e0; --accent:#1757ac; --on:#fff;
+          --sea:#e6ebf0; --land:#cfd3d1; --edge:#aeb4b1; --hex:#2370cd; --hexside:#0e3d7e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111; --panel:#191919; --ink:#efefef; --soft:#9c9c9c; --line:#2c2c2c;
+          --accent:#6aabf1; --on:#111; --sea:#161c23; --land:#343a3d; --edge:#50585c; --hex:#6aabf1; --hexside:#2a5f9f; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+  main { max-width:1200px; margin:0 auto; padding:24px 16px 48px }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 4px } .lede { color:var(--soft); margin:0 0 16px; max-width:760px }
+  .stage { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; position:relative }
+  canvas { display:block; width:100% } #globe { height:100%; position:absolute; inset:0 }
+  .say { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; margin-top:16px; min-height:190px }
+  h2 { font-size:19px; margin:0 0 4px } .say p { margin:0; max-width:60ch }
+  .row { display:grid; grid-template-columns:minmax(0,11em) 1fr 3.4em; gap:8px; align-items:center; font-size:14px; padding:2px 0 }
+  .row .n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .row .v { text-align:right; font-variant-numeric:tabular-nums }
+  .bar { height:8px; border-radius:2px; background:var(--accent); transition:width .6s } .small { font-size:13px; color:var(--soft) }
+  nav { display:flex; gap:8px; align-items:center; margin-top:16px; flex-wrap:wrap }
+  nav button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:8px; padding:7px 14px; cursor:pointer }
+  #play { background:var(--accent); color:var(--on); border-color:var(--accent); min-width:84px }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+  #dots { display:flex; gap:4px; flex:1 1 200px } #dots button { flex:1; height:24px; padding:9px 0; border:0; background:none }
+  #dots i { display:block; height:6px; border-radius:3px; background:var(--line) } #dots .on i { background:var(--accent) }
+  footer { margin-top:20px }
+  @media (max-width:760px) { .stage,.say { grid-template-columns:minmax(0,1fr) } .globe { aspect-ratio:4/3 } }
+</style>
+</head>
+<body>
+<main>
+  <h1>How Astrolabe reads one photo</h1>
+  <p class="lede">A replay of real results for one road photo, chosen because the models disagree about it.</p>
+  <div class="stage">
+    <div class="box"><canvas id="photo" role="img" aria-label="The road photo, with marks for what is being looked at"></canvas></div>
+    <div class="box globe"><canvas id="globe" role="img" aria-label="Globe with a hexagon standing taller where the photo is more likely to be from"></canvas></div>
+  </div>
+  <nav aria-label="Steps"><button id="back">Back</button><button id="play">Play</button><button id="next">Next</button><div id="dots"></div></nav>
+  <div class="say"><div aria-live="polite"><h2 id="title"></h2><p id="text"></p></div><div id="list"></div></div>
+  <footer class="small" id="foot"></footer>
+</main>
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.EXPLAINER, $ = (i) => document.getElementById(i), css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, pct = (x) => (100 * x).toFixed(x < 0.095 ? 1 : 0) + "%";
+  const [W, H] = D.size, S = D.steps, side = D.p_left > 0.5 ? "left" : "right", sideP = Math.max(D.p_left, 1 - D.p_left);
+  const images = S.find((s) => s.kind === "images"), all = S.find((s) => s.kind === "all");
+  const share = (s, c) => (s.top.find((t) => t[0] === c) || [0, 0])[1];
+
+  // ---------- the steps ----------
+  const steps = [
+    { title: "One photo", text: "No location is attached. The question is where in the world it was taken.", photo: "plain" },
+    { title: "What an image model sees", photo: "patches", secs: 6,
+      text: "The photo is cut into small patches. Patches this model finds alike get the same colour. The colours show what it groups together, not why it picks a country." }];
+  S.filter((s) => s.kind === "alone").forEach((s) => steps.push({ map: s, photo: "plain", title: `${s.name} says ${s.top[0][0]}`,
+    text: `Its own best country gets ${pct(s.top[0][1])}. Taller hexagons are likelier places.` }));
+  steps.push({ map: images, photo: "plain", secs: 6, title: `Together they lean towards ${images.top[0][0]}`,
+    text: `Five image models are combined, each counting as much as it has earned on road photos. Places that several of them find likely rise; places only one likes sink. ${images.top[0][0]} now has ${pct(images.top[0][1])}.` });
+  steps.push({ map: all, photo: "cam", secs: 7, title: `Traffic drives on the ${side}`,
+    text: `Our own model is ${pct(sideP)} sure of that. The glow shows roughly which parts of the photo it used. Countries that drive on the other side sink, and ${all.top[0][0]} goes from ${pct(share(images, all.top[0][0]))} to ${pct(all.top[0][1])}.` });
+  if (D.tested >= 10) steps.push({ map: all, photo: "cover", secs: 10, title: "Which parts mattered?",
+    text: `A square hides one part of the photo at a time, ${D.tested} places in all, and everything is run again. ` + (D.brackets.length ?
+      "A bracket marks a part whose hiding changed the certainty by more than chance does, whether it was hidden with grey or with blur." :
+      "No single part changed the certainty by more than chance does, so nothing is marked: the answer rests on the whole scene.") });
+  const word = D.sure >= 0.9 ? "Confident" : D.sure >= 0.7 ? "Fairly sure" : "Not sure";
+  steps.push({ map: all, photo: "plain", truth: true, secs: 8, title: `${word}: ${D.answer}, ${pct(D.sure)}`,
+    text: `The photo was taken in ${D.country}. The map alone gives ${pct(all.top[0][1])}; the published certainty is corrected for how often answers like this turned out right.` +
+      (D.again.runs >= 10 ? ` Two of the models draw at random, so we repeated it ${D.again.runs} times: the best country was ${D.answer} in ${D.again.same}, usually between ${pct(D.again.low)} and ${pct(D.again.high)}.` : "") });
+
+  // ---------- the photo ----------
+  const pc = $("photo"), p2 = pc.getContext("2d"), img = new Image(); pc.width = W; pc.height = H;
+  const P = document.createElement("canvas"); P.width = D.patches.cols; P.height = D.patches.rows;
+  { const q = P.getContext("2d"), d = q.createImageData(P.width, P.height);
+    for (let i = 0; i < P.width * P.height; i++) { for (let c = 0; c < 3; c++) d.data[4 * i + c] = parseInt(D.patches.hex.substr(6 * i + 2 * c, 2), 16); d.data[4 * i + 3] = 255; }
+    q.putImageData(d, 0, 0); }
+  const cam = D.cam, C = document.createElement("canvas"); C.width = cam[0].length; C.height = cam.length;
+  { const q = C.getContext("2d"), d = q.createImageData(C.width, C.height);
+    cam.flat().forEach((v, i) => d.data.set([255, 190, 70, Math.round(215 * v)], 4 * i)); q.putImageData(d, 0, 0); }
+  const camBoxes = (() => { // groups of touching cells with at least half the strongest signal, strongest first
+    const seen = new Set(), out = [], cw = W / C.width, ch = H / C.height;
+    cam.forEach((r, y) => r.forEach((v, x) => { if (v < 0.5 || seen.has(y * 99 + x)) return;
+      const todo = [[x, y]], b = [x, y, x, y]; let top = 0; seen.add(y * 99 + x);
+      while (todo.length) { const [a, c] = todo.pop(); top = Math.max(top, cam[c][a]); b[0] = Math.min(b[0], a); b[1] = Math.min(b[1], c); b[2] = Math.max(b[2], a); b[3] = Math.max(b[3], c);
+        for (const [i, j] of [[a + 1, c], [a - 1, c], [a, c + 1], [a, c - 1]]) if (cam[j] && cam[j][i] >= 0.5 && !seen.has(j * 99 + i)) { seen.add(j * 99 + i); todo.push([i, j]); } }
+      out.push({ top, box: [b[0] * cw, b[1] * ch, (b[2] - b[0] + 1) * cw, (b[3] - b[1] + 1) * ch] }); }));
+    return out.sort((a, b) => b.top - a.top).slice(0, 3); })();
+
+  function bracket(x, y, w, h, label, a) {
+    const k = Math.min(w, h) * 0.22, g = 14 * (1 - a); x += 3 - g; y += 3 - g; w += 2 * g - 6; h += 2 * g - 6; p2.globalAlpha = a;
+    for (const [col, lw] of [["rgba(0,0,0,.55)", 5], ["#fff", 2]]) { p2.strokeStyle = col; p2.lineWidth = lw; p2.beginPath();
+      for (const [X, Y, i, j] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { p2.moveTo(X + i * k, Y); p2.lineTo(X, Y); p2.lineTo(X, Y + j * k); } p2.stroke(); }
+    if (label) { p2.font = "600 15px system-ui,sans-serif"; const t = p2.measureText(label).width + 12, ty = y > 28 ? y - 26 : y + 5, tx = Math.min(x, W - t - 4);
+      p2.fillStyle = "rgba(0,0,0,.72)"; p2.fillRect(tx, ty, t, 22); p2.fillStyle = "#fff"; p2.fillText(label, tx + 6, ty + 16); } p2.globalAlpha = 1; }
+  function links(bs, a) { p2.strokeStyle = "rgba(255,255,255,.55)"; p2.lineWidth = 1; p2.globalAlpha = a; p2.beginPath();
+    bs.forEach((b, i) => { const x = b[0] + b[2] / 2, y = b[1] + b[3] / 2; i ? p2.lineTo(x, y) : p2.moveTo(x, y); }); p2.stroke(); p2.globalAlpha = 1; }
+  const clamp = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+
+  function drawPhoto(kind, t) { // t: seconds into the step
+    p2.drawImage(img, 0, 0, W, H);
+    if (kind === "patches") { const x = W * ease(t / 2.6); p2.save(); p2.beginPath(); p2.rect(0, 0, x, H); p2.clip(); p2.imageSmoothingEnabled = false; p2.globalAlpha = 0.78;
+      p2.drawImage(P, 0, 0, W, H); p2.restore(); if (x < W) { p2.fillStyle = "#fff"; p2.fillRect(x - 1, 0, 2, H); } }
+    if (kind === "cam") { p2.fillStyle = `rgba(0,0,0,${0.4 * ease(t)})`; p2.fillRect(0, 0, W, H); p2.save(); p2.globalAlpha = ease(t / 1.2); p2.globalCompositeOperation = "overlay"; p2.imageSmoothingEnabled = true;
+      p2.imageSmoothingQuality = "high"; p2.drawImage(C, 0, 0, W, H); p2.globalCompositeOperation = "screen"; p2.globalAlpha *= 0.45; p2.drawImage(C, 0, 0, W, H); p2.restore();
+      links(camBoxes.map((b) => b.box), ease(t - 1.4)); camBoxes.forEach((b, i) => bracket(...b.box, i ? "" : `drives on the ${side}, ${pct(sideP)}`, ease((t - 0.8 - 0.3 * i) * 2))); }
+    if (kind === "cover") { const sweep = 4.5, w = 96;
+      if (t < sweep) { const f = t / sweep * 5, r = Math.floor(f), u = f - r, x = (r % 2 ? 1 - u : u) * (W - w), y = r / 4 * (H - w); p2.fillStyle = "#8a8a8a"; p2.fillRect(x, y, w, w); bracket(x, y, w, w, "hidden", 1); }
+      else { links(D.brackets.map((b) => b.box), ease(t - sweep - 1)); D.brackets.forEach((b, i) => bracket(...b.box, `${b.change < 0 ? "−" : "+"}${Math.abs(100 * b.change).toFixed(0)} points`, ease((t - sweep - 0.3 * i) * 2))); } }
+  }
+
+  // ---------- the globe ----------
+  const gc = $("globe"), g2 = gc.getContext("2d"), rad = Math.PI / 180;
+  const xyz = (lon, lat) => [Math.cos(lat * rad) * Math.cos(lon * rad), Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad)];
+  const line = (a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(xyz(a[i], a[i + 1])); return o; };
+  const land = D.land.map(line), hexes = D.rings.map((r) => { const q = line(r), m = [0, 1, 2].map((k) => q.reduce((s, p) => s + p[k], 0) / q.length), n = Math.hypot(...m); return { q, m: m.map((v) => v / n) }; });
+  const TILT = 38, heights = (s) => { const h = new Float32Array(hexes.length); if (s) for (let i = 0; i < s.cells.length; i += 2) h[s.cells[i]] = s.cells[i + 1]; return h; };
+  let cur = { h: heights(null), lat: 12, lon: -40, zoom: 0.95, truth: 0, full: 1 }, from = cur, to = cur;
+  function goal(st) { if (!st.map) return { h: heights(null), lat: 12, lon: -40, zoom: 0.95, truth: 0, full: 1 };
+    return { h: heights(st.map), lat: st.map.best[0], lon: st.map.best[1], zoom: st.map.kind === "alone" ? 2.1 : 3.4, truth: st.truth ? 1 : 0,
+      full: Math.max(...(st.map.kind === "alone" ? st.map : all).cells.filter((x, i) => i % 2)) }; } // the combined maps share one scale
+  function drawGlobe(v) {
+    const r = gc.parentElement.getBoundingClientRect(), k = window.devicePixelRatio || 1, w = r.width, h = r.height;
+    if (gc.width !== Math.round(w * k) || gc.height !== Math.round(h * k)) { gc.width = Math.round(w * k); gc.height = Math.round(h * k); }
+    g2.setTransform(k, 0, 0, k, 0, 0); g2.clearRect(0, 0, w, h);
+    const t = ease((v.zoom - 0.95) / 1.1), tilt = TILT * t, R = Math.min(w, h) * 0.46 * v.zoom, cx = w / 2, cy = h * (0.5 + 0.12 * t) + R * Math.sin(tilt * rad);
+    const b = (v.lat - tilt) * rad, l = v.lon * rad, sb = Math.sin(b), cb = Math.cos(b), sl = Math.sin(l), cl = Math.cos(l);
+    const turn = (p) => { const x = p[0] * cl + p[1] * sl, y = -p[0] * sl + p[1] * cl; return [y, p[2] * cb - x * sb, x * cb + p[2] * sb]; };
+    g2.fillStyle = css("--sea"); g2.beginPath(); g2.arc(cx, cy, R, 0, 7); g2.fill();
+    g2.fillStyle = css("--land"); g2.strokeStyle = css("--edge"); g2.lineWidth = 0.7;
+    for (const o of land) { let seen = false; const q = o.map((p) => { const a = turn(p); if (a[2] > 0) { seen = true; return a; } const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n, 0]; });
+      if (!seen) continue; g2.beginPath(); q.forEach((a, i) => g2[i ? "lineTo" : "moveTo"](cx + R * a[0], cy - R * a[1])); g2.closePath(); g2.fill(); g2.stroke(); }
+    const tall = h * 0.34 / R, up = [], hc = css("--hex"), hs = css("--hexside");
+    hexes.forEach((x, i) => { if (v.h[i] > 1e-5) { const m = turn(x.m); if (m[2] > 0.02) up.push([m[1], i]); } });
+    up.sort((a, c) => c[0] - a[0]); // far ones (higher on the screen) first
+    for (const [, i] of up) { const q = hexes[i].q.map(turn), s = 1 + tall * Math.sqrt(Math.min(1.2, v.h[i] / v.full)), at = (a, m) => [cx + R * a[0] * m, cy - R * a[1] * m];
+      g2.globalAlpha = 0.35 + 0.6 * Math.sqrt(Math.min(1.2, v.h[i] / v.full)); g2.fillStyle = hs;
+      for (let j = 0; j < q.length; j++) { const a = q[j], c = q[(j + 1) % q.length]; if ((a[1] + c[1]) / 2 > turn(hexes[i].m)[1]) continue; g2.beginPath(); g2.moveTo(...at(a, 1)); g2.lineTo(...at(c, 1)); g2.lineTo(...at(c, s)); g2.lineTo(...at(a, s)); g2.fill(); }
+      g2.fillStyle = hc; g2.beginPath(); q.forEach((a, j) => g2[j ? "lineTo" : "moveTo"](...at(a, s))); g2.closePath(); g2.fill(); }
+    g2.globalAlpha = 1;
+    if (v.truth > 0.01) { const a = turn(xyz(D.lon, D.lat)), x = cx + R * a[0], y = cy - R * a[1]; g2.globalAlpha = v.truth; g2.strokeStyle = css("--ink"); g2.fillStyle = css("--ink"); g2.lineWidth = 1.5;
+      g2.beginPath(); g2.moveTo(x, y); g2.lineTo(x + 46, y + 40); g2.stroke(); g2.beginPath(); g2.arc(x, y, 5, 0, 7); g2.fill(); g2.strokeStyle = css("--panel"); g2.lineWidth = 2; g2.stroke();
+      g2.font = "600 14px system-ui,sans-serif"; g2.fillText("True location", x + 50, y + 46); g2.globalAlpha = 1; }
+    if (v.zoom > 1.5) { g2.font = "12px system-ui,sans-serif"; g2.fillStyle = css("--soft"); g2.fillText("Heights are softened (square root) so small chances show", 12, h - 12); }
+  }
+  const blend = (a, c, u) => { let d = ((c.lon - a.lon + 540) % 360) - 180; const h = new Float32Array(hexes.length); for (let i = 0; i < h.length; i++) h[i] = a.h[i] + (c.h[i] - a.h[i]) * u;
+    return { h, lat: a.lat + (c.lat - a.lat) * u, lon: a.lon + d * u, zoom: a.zoom + (c.zoom - a.zoom) * u, truth: a.truth + (c.truth - a.truth) * u, full: a.full + (c.full - a.full) * u }; };
+
+  // ---------- the player ----------
+  let at = 0, t0 = 0, playing = false, frame = 0;
+  $("dots").innerHTML = steps.map((s, i) => `<button aria-label="Step ${i + 1}: ${s.title}"><i></i></button>`).join("");
+  $("foot").textContent = `Photo: ${D.credit} via Mapillary, OSV-5M, CC BY-SA 4.0, detected faces blurred. Country outlines: Natural Earth. The maps and numbers are Astrolabe's own results for this photo; the timing is for show.`;
+  function show(i) {
+    at = i; to = goal(steps[i]); from = steps[i].map && cur.zoom < 1 ? { ...cur, full: to.full } : cur; t0 = performance.now(); const s = steps[i];
+    $("title").textContent = s.title; $("text").textContent = s.text;
+    $("list").innerHTML = s.map ? s.map.top.map(([n, p]) => `<div class="row"><span class="n">${n}</span><span><div class="bar" style="width:${100 * p / s.map.top[0][1]}%"></div></span><span class="v">${pct(p)}</span></div>`).join("") + `<div class="small">${s.map.kind === "alone" ? "This model's own map" : "Combined map, before the certainty is corrected"}</div>` : "";
+    [...$("dots").children].forEach((d, j) => { d.className = j <= i ? "on" : ""; d.toggleAttribute("aria-current", j === i); });
+    $("back").disabled = !i; $("next").disabled = i === steps.length - 1; wake();
+  }
+  function draw() { frame = 0; const t = still ? 99 : (performance.now() - t0) / 1000; cur = blend(from, to, ease(t / 1.8)); drawPhoto(steps[at].photo, t); drawGlobe(cur);
+    if (playing && (performance.now() - t0) / 1000 > (steps[at].secs || 4)) { if (at < steps.length - 1) return show(at + 1); set(false); }
+    if (t < 8 || playing) wake(); }
+  const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
+  function set(p) { playing = p; $("play").textContent = p ? "Pause" : at === steps.length - 1 ? "Replay" : "Play"; if (p) { t0 = performance.now(); from = cur; wake(); } }
+  $("play").onclick = () => { if (!playing && at === steps.length - 1) show(0); set(!playing); };
+  $("next").onclick = () => { set(false); show(Math.min(at + 1, steps.length - 1)); set(false); }; $("back").onclick = () => { set(false); show(Math.max(at - 1, 0)); set(false); };
+  [...$("dots").children].forEach((d, i) => d.onclick = () => { set(false); show(i); set(false); });
+  addEventListener("keydown", (e) => { if (e.key === "ArrowRight") $("next").click(); if (e.key === "ArrowLeft") $("back").click(); });
+  addEventListener("resize", wake); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", wake);
+  img.onload = () => show(Math.min(steps.length - 1, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1))); img.src = "photo.jpg";
+})();
+</script>
+</body>
+</html>
