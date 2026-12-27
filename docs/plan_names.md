@@ -115,3 +115,22 @@ Alex said yes on 2026-12-27. Everything below was chosen on the 2,000 photos of 
 On the old photos this gives 33% near the true place and 3.6 times the comparison rate, with wide ranges (23 to 42%, 2.4 to 5.8 times). About 40 versions of the matching rule were compared there, so these numbers flatter it.
 
 **New photos:** 2,000 others from `val` (`names2`), none within 1 km of an old photo by the same photographer. 790 of their 1,255 photographers also have photos among the old ones, so the photos are new but the people mostly aren't. Same marks: 90%, 30%, 3 times. The comparison now uses 20 other photos instead of 10, to make it steadier.
+
+## Results on the new photos (2026-12-27): A, B and C pass
+
+The rule was committed before these photos were read, and wasn't changed afterwards. The readings gave 267 names on a place's sign, on 138 photos.
+
+| Step | Mark | Result | |
+|---|---|---|---|
+| A. Names really in the photo (60, by eye, by Claude) | at least 90% | None looked invented. Two were misread ("Hörby" for Mörby, and one Chinese name) and two were cut off by a person standing in front: 93% if all four count as wrong | passes |
+| B. Match within 25 km of the true place | at least 30% | **40%** (range 33 to 48%) of the 206 names that aren't too common | passes |
+| B. Against another photo's place in the same country | at least 3 times | **3.6 times** (range 2.7 to 4.8, so the low end is under the mark) | passes |
+| C. The confirming half gains | above zero | **+0.038** (range +0.017 to +0.059); half a gave +0.058, but 36 settings were compared there | passes |
+
+55 of the 2,000 photos have a name near the true place, 38 of them within 1 km. The 60 names of step A come from fewer photos, because one sign often gives several names.
+
+Settings for step D, in `results/names_settings.json`: 100 places added to every hexagon, 30% of a match goes to the hexagons around it, states count as an area, and 60% always says nothing. These are at the edge of what was tried, but all 36 settings gave nearly the same gain (+0.052 to +0.058).
+
+Step C measures against our own everyday model alone, which knows less than today's full map. So step D can come out lower.
+
+**Step D** (`scripts/worth_names.py`) was written before any score on the tune photos existed. The "first spot" is the listed one whose hexagon today's map and the names together like best.

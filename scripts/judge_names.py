@@ -28,7 +28,7 @@ def readings(name: str) -> dict[str, list[tuple[str, str]]]:
     """Photo -> its kept names that are on a place's own sign or a signpost. Refuses unless every photo has been read."""
     from ask_vlm import answers, saved
     from read_twice import worth_a_second_look
-    ids = practice(name)["id"].tolist()
+    ids = list(photos(name)[0])
     first, second, sort = (saved(answers(name, MODEL, w, SIDE)) for w in ("whole", "pieces", "sort"))
     if set(ids) - set(first) or {i for i in ids if worth_a_second_look(first[i])} - set(second):
         raise SystemExit("the reading isn't finished")
@@ -43,6 +43,11 @@ def usable(got) -> tuple[dict, dict]:
     found = look_up_all(sorted({n for v in got.values() for _, n in v}))
     at = {n: places_of(n, found) for v in got.values() for _, n in v}
     return {i: [(k, n) for k, n in v if at[n] is not None] for i, v in got.items()}, at
+
+
+def clue(n: str, at: dict, few: float, near: float, states: bool) -> dict[str, float]:
+    """What one name says about each hexagon. With `states`, a country's or state's name counts as its whole area."""
+    return (region(n) if states else {}) or commonness(at[n], few, near)
 
 
 def sheet(got, name: str) -> None:
@@ -133,11 +138,8 @@ def choose(got, name: str) -> None:
     now = maps_now(d.index.tolist())
     base, named = now[0].base, np.array([bool(got[i]) for i in d.index])
 
-    def one(n, few, near_share, states):
-        return (region(n) if states else {}) or commonness(at[n], few, near_share)
-
     def clues(few, near_share, states, spread, pick):
-        return [clue_map([one(n, few, near_share, states) for _, n in got[i]], spread, base) for i in d.index[pick]]
+        return [clue_map([clue(n, at, few, near_share, states) for _, n in got[i]], spread, base) for i in d.index[pick]]
 
     def score(s, h):
         pick = np.flatnonzero(half == h)
