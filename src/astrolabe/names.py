@@ -23,6 +23,8 @@ from .trainset import BIG
 
 LIST = BIG / "names" / "list"
 KINDS = ("business", "logo", "street", "place", "other")
+LEAST = 0.5  # how sure the sorting must be that a name is on a place's own sign or a signpost
+MANY = 300  # a name found at more places than this points nowhere
 LOOKED_UP = ("business", "logo", "place")  # street names are not in the list
 
 # The same rule for the list and for the photo: no case, accents, apostrophes or punctuation.
@@ -91,7 +93,24 @@ def kept(first: str, second: list[str]) -> list[tuple[str, str]]:
     return [(k, n) for k, n in items(first) if k in LOOKED_UP and found_again(n, second)]
 
 
+def sorted_as_place(chances: dict[str, float], least: float) -> bool:
+    """Whether the name is on a place's own sign or a signpost, by the answer to scripts/sort_names.py (A, B and C)."""
+    return (chances["A"] + chances["B"] + chances["C"]) / sum(chances.values()) >= least
+
+
 # ---------- looking them up ----------
+
+NOTHING = pd.DataFrame(columns=["asked", "how", "name", "lat", "lon", "country", "kind", "source"])
+
+
+def unspaced(name: str) -> bool:
+    """Chinese, Japanese, Korean or Thai writing, where a longer name follows without a space."""
+    from .textclues import char_script
+
+    letters = [c for c in name if c.isalpha()]
+    return len(letters) >= 2 and all(char_script(c) in ("Hani", "Kana", "Hang", "Thai") for c in letters)
+
+
 
 def lookup(names: list[str], con=None) -> pd.DataFrame:
     """asked, how ('exact' or 'starts'), name, lat, lon, country, kind, source: every place that matches each name."""
@@ -102,12 +121,15 @@ def lookup(names: list[str], con=None) -> pd.DataFrame:
         if len(k) < 2:
             continue
         # The list is sorted by key, and '!' comes right after the space: this range is the key and "key something".
+        # Writing without spaces goes on directly ("赤塚" on a sign, "赤塚駅" in the list): by one letter after a
+        # name of two, by any number after a longer one.
+        solid = unspaced(name)
         d = con.execute(f"""SELECT CASE WHEN key = $k THEN 'exact' ELSE 'starts' END AS how, name, lat, lon, country, kind, source
-                            FROM read_parquet('{file}') WHERE key >= $k AND key < $k || '!'""", {"k": k}).df()
+                            FROM read_parquet('{file}') WHERE key >= $k AND key < $k || $end AND length(key) <= $most""",
+                        {"k": k, "end": chr(0x10FFFF) if solid else "!", "most": 3 if solid and len(k) == 2 else 10**6}).df()
         d.insert(0, "asked", name)
         out.append(d)
-    cols = ["asked", "how", "name", "lat", "lon", "country", "kind", "source"]
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=cols)
+    return pd.concat(out, ignore_index=True) if out else NOTHING.copy()
 
 
 @lru_cache(maxsize=1)
@@ -116,18 +138,63 @@ def counts() -> pd.DataFrame:
     return pd.read_parquet(LIST.parent / "counts.parquet").set_index("cell")
 
 
-def plain_word(name: str) -> bool:
-    """One short or everyday word ("Cafe", "Next"): too little to match the beginning of longer names."""
+def everyday_word(name: str) -> bool:
+    """A single everyday word ("Pizzas", "Import"): it is on signs everywhere, whatever the list says."""
     from .textclues import _common_word
 
     w = words(name)
-    return len(w) == 1 and (len(w[0]) < (5 if w[0].isascii() else 2) or _common_word(w[0]))
+    return len(w) == 1 and (_common_word(w[0]) or w[0].isdigit())
 
 
-def matches(name: str, found: pd.DataFrame, longer: bool) -> pd.DataFrame:
-    """The places that count for this name. `longer` also takes places whose name goes on after it."""
-    m = found[found["asked"] == name]
-    return m if longer and not plain_word(name) else m[m["how"] == "exact"]
+def shorter(name: str) -> list[str]:
+    """The name without its last word, its last two, and so on, down to two words."""
+    w = name.split()
+    return [" ".join(w[:k]) for k in range(len(w) - 1, 1, -1)]
+
+
+def places_of(name: str, found: dict[str, pd.DataFrame]) -> pd.DataFrame | None:
+    """The places a name may stand for, or None if it is too common to be used at all. `found`: from `look_up_all`.
+
+    A single word needs a full match. Longer names, and names written without spaces, may also be the beginning of a
+    listed name. A long name that isn't in the list is tried without its last words.
+    """
+    if everyday_word(name):
+        return None
+    m = found.get(name, NOTHING)
+    if len(m):
+        m = m if len(words(name)) > 1 or unspaced(name) else m[m["how"] == "exact"]
+    else:
+        m = next((found[x] for x in shorter(name) if x in found), NOTHING)
+    return None if len(m) > MANY else m
+
+
+def look_up_all(names: list[str], con=None) -> dict[str, pd.DataFrame]:
+    """Every name, and the shorter forms of those that aren't in the list."""
+    con = con or connect()
+    found = dict(tuple(lookup(names, con).groupby("asked")))
+    more = [x for n in set(names) - set(found) for x in shorter(n)]
+    return found | {k: v for k, v in lookup(more, con).groupby("asked") if k not in found}
+
+
+@lru_cache(maxsize=1)
+def _regions() -> tuple[pd.DataFrame, pd.DataFrame]:
+    home = LIST.parent
+    return pd.read_parquet(home / "region_names.parquet"), pd.read_parquet(home / "region_cells.parquet")
+
+
+def region(name: str) -> dict[str, float]:
+    """Hexagon -> share, for the name of a country or its largest divisions ("Colorado"), or {}. In the list they are
+    one point; here they are every hexagon with a listed town or sight. Regions with the same name share evenly."""
+    k = " ".join(words(name))
+    if len(k) < (4 if k.isascii() else 2):
+        return {}
+    who, where = _regions()
+    hit = who[who["key"] == k][["country", "part"]].drop_duplicates()
+    out: dict[str, float] = {}
+    for _, c in where.merge(hit, on=["country", "part"]).groupby(["country", "part"])["cell"]:
+        for x in c:
+            out[x] = out.get(x, 0.0) + 1 / len(c)
+    return out
 
 
 def commonness(places: pd.DataFrame, few: float, near: float = 0.0) -> dict[str, float]:

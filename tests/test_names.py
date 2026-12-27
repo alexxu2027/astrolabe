@@ -24,11 +24,16 @@ def test_items_drops_empty_and_repeated_lines():
     assert names.items("business: Cafe\nlogo: CAFÉ\nother: 42\nplace:\nnonsense") == [("business", "Cafe")]
 
 
-def test_everyday_words_need_a_full_match():
-    found = pd.DataFrame({"asked": ["Cafe", "Cafe", "Palfinger"], "how": ["exact", "starts", "starts"]})
-    assert len(names.matches("Cafe", found, True)) == 1
-    assert len(names.matches("Palfinger", found, True)) == 1
-    assert len(names.matches("Palfinger", found, False)) == 0
+def test_which_places_a_name_may_stand_for():
+    def rows(*how):
+        return pd.DataFrame({"how": how})
+    found = {"Pizzas": rows("exact"), "Palfinger": rows("exact", "starts"), "Tolga Hotel": rows("starts"), "赤塚": rows("starts"),
+             "Restoran Lou Wong": rows("starts"), "KFC": rows(*["exact"] * 301)}
+    assert names.places_of("Pizzas", found) is None and names.places_of("KFC", found) is None
+    assert len(names.places_of("Palfinger", found)) == 1
+    assert len(names.places_of("Tolga Hotel", found)) == 1 and len(names.places_of("赤塚", found)) == 1
+    assert len(names.places_of("Restoran Lou Wong Tauge Ayam", found)) == 1
+    assert len(names.places_of("Nowhere Inn", found)) == 0
 
 
 @pytest.fixture
@@ -66,8 +71,33 @@ def test_a_name_found_everywhere_says_nothing():
     assert m.totals.max() / m.totals.min() == pytest.approx(1)
 
 
+def test_only_a_place_s_own_sign_counts():
+    chances = dict.fromkeys("ABCDEFGH", 0.0) | {"A": 0.2, "B": 0.1, "C": 0.1, "F": 0.4}
+    assert names.sorted_as_place(chances, 0.5) and not names.sorted_as_place(chances, 0.6)
+
+
+def test_a_state_is_its_hexagons_not_one_point(monkeypatch):
+    who = pd.DataFrame({"key": ["colorado", "la rioja", "la rioja"], "country": ["US", "ES", "AR"], "part": ["CO", "27", "12"]})
+    where = pd.DataFrame({"country": ["US", "US", "ES", "AR"], "part": ["CO", "CO", "27", "12"], "cell": list("abcd")})
+    monkeypatch.setattr(names, "_regions", lambda: (who, where))
+    assert names.region("COLORADO") == {"a": 0.5, "b": 0.5}
+    assert names.region("La Rioja") == {"c": 1.0, "d": 1.0}
+    assert names.region("Cafe") == {} and names.region("CO") == {}
+
+
+def test_writing_without_spaces():
+    assert names.unspaced("赤塚") and names.unspaced("文の里商店街")
+    assert not names.unspaced("Mito") and not names.unspaced("KFC 赤塚") and not names.unspaced("塚")
+
+
 @pytest.mark.skipif(not (names.LIST / "names.parquet").exists(), reason="the name list is only on the main PC")
 def test_lookup_finds_names_written_differently():
     d = names.lookup(["McDONALD’S", "old woman bay", "é"])
     assert set(d["asked"]) >= {"McDONALD’S", "old woman bay"} and (d["asked"] == "McDONALD’S").sum() > 30_000
     assert (d[(d["asked"] == "old woman bay") & (d["how"] == "exact")]["country"] == "CA").all()
+
+
+@pytest.mark.skipif(not (names.LIST / "names.parquet").exists(), reason="the name list is only on the main PC")
+def test_a_station_sign_finds_the_station():
+    d = names.lookup(["赤塚"])
+    assert "赤塚駅" in set(d["name"]) and d["name"].str.len().max() <= 5

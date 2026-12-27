@@ -19,42 +19,39 @@ from read_twice import MODEL, SIDE, photos, practice
 
 from astrolabe.datasets import BLURRED, ROOT
 from astrolabe.geo import haversine_km
-from astrolabe.names import clue_map, commonness, kept, lookup, matches
+from astrolabe.names import LEAST, clue_map, commonness, kept, look_up_all, places_of, region, sorted_as_place
 
 KM = 25
 
 
-def readings() -> dict[str, list[tuple[str, str]]]:
-    """Photo -> its kept names. Refuses unless every photo has been read."""
+def readings(name: str) -> dict[str, list[tuple[str, str]]]:
+    """Photo -> its kept names that are on a place's own sign or a signpost. Refuses unless every photo has been read."""
     from ask_vlm import answers, saved
     from read_twice import worth_a_second_look
-    ids = practice()["id"].tolist()
-    first, second = (saved(answers("names", MODEL, w, SIDE)) for w in ("whole", "pieces"))
+    ids = practice(name)["id"].tolist()
+    first, second, sort = (saved(answers(name, MODEL, w, SIDE)) for w in ("whole", "pieces", "sort"))
     if set(ids) - set(first) or {i for i in ids if worth_a_second_look(first[i])} - set(second):
         raise SystemExit("the reading isn't finished")
-    return {i: kept(first[i], second[i]) if i in second else [] for i in ids}
+    got = {i: kept(first[i], second[i]) if i in second else [] for i in ids}
+    if {i for i, v in got.items() if v} - set(sort):
+        raise SystemExit("the sorting isn't finished")
+    return {i: [(k, n) for k, n in v if sorted_as_place(sort[i][n], LEAST)] for i, v in got.items()}
 
 
-def found_for(got) -> pd.DataFrame:
-    f = BLURRED / "vlm" / "names" / "found.parquet"
-    asked = sorted({n for v in got.values() for _, n in v})
-    if f.exists():
-        d = pd.read_parquet(f)
-        if d.attrs.get("asked") == asked:
-            return d
-    d = lookup(asked)
-    d.attrs["asked"] = asked
-    d.to_parquet(f)
-    return d
+def usable(got) -> tuple[dict, dict]:
+    """The names that aren't too common, and each name's places in the list."""
+    found = look_up_all(sorted({n for v in got.values() for _, n in v}))
+    at = {n: places_of(n, found) for v in got.values() for _, n in v}
+    return {i: [(k, n) for k, n in v if at[n] is not None] for i, v in got.items()}, at
 
 
-def sheet(got) -> None:
+def sheet(got, name: str) -> None:
     from PIL import ImageDraw, ImageFont
-    out = BLURRED / "vlm" / "names" / "sheet"
+    out = BLURRED / "vlm" / name / "sheet"
     out.mkdir(exist_ok=True)
     rows = [(i, k, n) for i, v in got.items() for k, n in v]
     pick = np.random.default_rng(0).permutation(len(rows))[:60]
-    _, show = photos("names")
+    _, show = photos(name)
     font = ImageFont.truetype("msgothic.ttc", 26)
     print(f"{len(rows)} kept names on {len({r[0] for r in rows})} photos")
     from PIL import Image
@@ -75,25 +72,32 @@ def nearest(places: pd.DataFrame, lat: float, lon: float) -> float:
     return float(haversine_km(lat, lon, places["lat"].to_numpy(), places["lon"].to_numpy()).min()) if len(places) else np.inf
 
 
-def found(got) -> None:
-    d, near = practice().set_index("id"), found_for(got)
-    rng = np.random.default_rng(0)
-    rows = []
+def found(got, name: str) -> None:
+    d = practice(name).set_index("id")
+    sure = sum(map(len, got.values()))
+    got, at = usable(got)
+    rng, rows = np.random.default_rng(0), []
     for i, v in got.items():
         same = d[(d["country"] == d.at[i, "country"]) & (d["person"] != d.at[i, "person"])]
-        others = same.iloc[rng.permutation(len(same))[:10]]
+        others = same.iloc[rng.permutation(len(same))[:20]]
         for kind, n in v:
-            for longer in (False, True):
-                m = matches(n, near, longer)
-                rows.append({"id": i, "kind": kind, "longer": longer, "places": len(m),
-                             "here": nearest(m, d.at[i, "lat"], d.at[i, "lon"]) <= KM,
-                             "there": np.mean([nearest(m, a, b) <= KM for a, b in zip(others["lat"], others["lon"])])
-                             if len(others) else np.nan})
+            m = at[n]
+            km = nearest(m, d.at[i, "lat"], d.at[i, "lon"])
+            rows.append({"id": i, "kind": kind, "places": len(m), "km": km, "here": km <= KM,
+                         "there": np.mean([nearest(m, a, b) <= KM for a, b in zip(others["lat"], others["lon"])])
+                         if len(others) else np.nan})
     r = pd.DataFrame(rows)
-    print(f"{len(got)} photos, {r['id'].nunique()} with a kept name, {len(r) // 2} names")
-    print(r.groupby("longer").agg(names=("here", "size"), in_list=("places", lambda x: (x > 0).mean()), here=("here", "mean"),
-                                  there=("there", "mean")).round(3).to_string())
-    print(r.groupby(["longer", "kind"]).agg(names=("here", "size"), here=("here", "mean"), there=("there", "mean")).round(3).to_string())
+    here, there = r["here"].mean(), r["there"].mean()
+    print(f"{len(got)} photos | {sure} names on a place's sign, {len(r)} not too common, on {r['id'].nunique()} photos")
+    print(f"in the list {(r['places'] > 0).mean():.1%} | near the true place {here:.1%} (mark 30%) | near another photo's "
+          f"{there:.1%} | {here / there:.2f} times (mark 3) | {'PASSES' if here >= 0.3 and here >= 3 * there else 'MISSES'}")
+    by = r.groupby("id")["here"].any()
+    who = d.loc[by.index, "person"].to_numpy()
+    draws = [r.set_index("id").loc[np.concatenate([by.index[who == p] for p in g])] for g in
+             (rng.choice(np.unique(who), len(np.unique(who))) for _ in range(300))]
+    print("95% ranges, photographers redrawn: near", np.quantile([x["here"].mean() for x in draws], [0.025, 0.975]).round(3),
+          "times", np.quantile([x["here"].mean() / x["there"].mean() for x in draws], [0.025, 0.975]).round(1))
+    print(f"photos with a name near the true place: {by.sum()}; within 1 km: {(r[r['km'] <= 1]['id']).nunique()}")
 
 
 def maps_now(ids: list[str]):
@@ -119,18 +123,21 @@ def maps_now(ids: list[str]):
     return out
 
 
-def choose(got) -> None:
+def choose(got, name: str) -> None:
     """Every setting is scored on half a; only the best one is scored on half b."""
     from astrolabe.keep import gain
     from astrolabe.worth import compare
-    d, near = practice().set_index("id"), found_for(got)
+    d = practice(name).set_index("id")
+    got, at = usable(got)
     half = np.array([zlib.crc32(f"names:{p}".encode()) % 2 for p in d["person"]])
     now = maps_now(d.index.tolist())
     base, named = now[0].base, np.array([bool(got[i]) for i in d.index])
 
-    def clues(longer, few, near_share, spread, pick):
-        return [clue_map([commonness(m, few, near_share) for _, n in got[i] if len(m := matches(n, near, longer))], spread, base)
-                for i in d.index[pick]]
+    def one(n, few, near_share, states):
+        return (region(n) if states else {}) or commonness(at[n], few, near_share)
+
+    def clues(few, near_share, states, spread, pick):
+        return [clue_map([one(n, few, near_share, states) for _, n in got[i]], spread, base) for i in d.index[pick]]
 
     def score(s, h):
         pick = np.flatnonzero(half == h)
@@ -140,14 +147,15 @@ def choose(got) -> None:
         return g, (after - before)[named[pick]], w
 
     tried = []
-    for s in itertools.product((False, True), (100, 1000, 10000), (0.0, 0.3), (0.1, 0.3, 0.6)):
+    for s in itertools.product((100, 1000, 10000), (0.0, 0.3), (False, True), (0.1, 0.3, 0.6)):
         g, some, _ = score(s, 0)
         tried.append((g["gain"], s))
         print(s, f"half a {g['gain']:+.4f} | photos with a kept name {some.mean():+.3f}", flush=True)
     best = max(tried)[1]
     g, some, w = score(best, 1)
-    out = {"longer": best[0], "few": best[1], "near": best[2], "spread": best[3], "half_a": max(tried)[0],
-           "half_b": {k: float(g[k]) for k in ("gain", "low", "high")}, "half_b_named_photos": len(some),
+    out = {"few": best[0], "near": best[1], "states": best[2], "spread": best[3], "least": LEAST, "half_a": max(tried)[0],
+           "half_b": {k: float(g[k]) for k in ("gain", "low", "high")},
+           "half_b_named_photos": len(some),
            "half_b_named_gain": float(some.mean()), "weights": w}
     print(json.dumps(out, indent=2))
     (ROOT / "results" / "names_settings.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -156,4 +164,6 @@ def choose(got) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--step", required=True, choices=["sheet", "found", "choose"])
-    {"sheet": sheet, "found": found, "choose": choose}[ap.parse_args().step](readings())
+    ap.add_argument("--set", default="names2", choices=["names", "names2"])
+    a = ap.parse_args()
+    {"sheet": sheet, "found": found, "choose": choose}[a.step](readings(a.set), a.set)

@@ -3,8 +3,8 @@
 Step A of docs/plan_names.md. The second reading only gets photos where the first found a business, logo, street or
 place, and it isn't told what the first one said. Which names count is decided in astrolabe.names, not here.
 
-Sets: `names` (2,000 everyday practice photos of the `val` split, at most 2 per photographer, listed once and then
-fixed), and the tune halves. Small photos are enlarged first, so that the model sees each one at about the same size.
+Sets: `names` and `names2` (2,000 everyday practice photos each, from the `val` split, at most 2 per photographer,
+listed once and then fixed), and the tune halves. Small photos are enlarged first, so that the model sees each one at about the same size.
 Answers go to data/blurred/vlm/<set>/ and are never committed. Resumable.
 
 Usage: python scripts/gpu.py --ram 10 -- python scripts/read_twice.py --set names
@@ -26,25 +26,34 @@ from astrolabe.everyday import open_photo
 from astrolabe.trainset import BIG
 
 MODEL, SIDE = "Qwen/Qwen3.5-9B", 1024
+SETS = ("names", "names2")
 PIECE = """Copy out the writing you can clearly read in this picture, one item per line, letter by letter as it is written. \
 Do not guess, and do not add anything that is not written there. If nothing can be read, answer only: none"""
 
 
-def practice() -> pd.DataFrame:
-    f = RUNS / "practice_names.parquet"
+def practice(name: str = "names") -> pd.DataFrame:
+    """`names`: the photos of version 1. `names2`: new ones for version 2, none within 1 km of a version 1 photo by the
+    same photographer. The photographers themselves are mostly the same, as `val` has only 1,909."""
+    f = RUNS / f"practice_{name}.parquet"
     if not f.exists():
+        from astrolabe.geo import haversine_km
         from astrolabe.yfcc import Shards
         d = Shards("val").rows.sort_values("id").sample(frac=1.0, random_state=1)
+        d["id"] = d["id"].astype(str)
+        if name == "names2":
+            old = practice("names")
+            m = d.reset_index().merge(old[["person", "lat", "lon"]], on="person", suffixes=("", "_old"))
+            close = m[haversine_km(m["lat"], m["lon"], m["lat_old"], m["lon_old"]) < 1]["id"]
+            d = d[~d["id"].isin(old["id"]) & ~d["id"].isin(close)]
         d = d[d.groupby("person").cumcount() < 2].head(2000)
-        d = d[["id", "country", "lat", "lon", "person", "year", "shard", "offset", "size"]]
-        d.assign(id=d["id"].astype(str)).reset_index(drop=True).to_parquet(f)
+        d[["id", "country", "lat", "lon", "person", "year", "shard", "offset", "size"]].reset_index(drop=True).to_parquet(f)
     return pd.read_parquet(f)
 
 
 def photos(name: str):
-    if name != "names":
+    if name not in SETS:
         return other_photos(name)
-    d = practice()
+    d = practice(name)
     at = {i: f"yfcc/shards/{s:03d}.tar:{o}:{n}" for i, s, o, n in zip(d["id"], d["shard"], d["offset"], d["size"])}
     return d["id"].tolist(), lambda i: open_photo(at[i]).convert("RGB")
 
@@ -68,7 +77,7 @@ def worth_a_second_look(answer: str) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", nargs="+", default=["names"], choices=["names", *TUNE])
+    ap.add_argument("--set", nargs="+", default=["names"], choices=[*SETS, *TUNE])
     ap.add_argument("--limit", type=int, default=10**9)
     ap.add_argument("--minutes", type=float, default=240)
     a = ap.parse_args()

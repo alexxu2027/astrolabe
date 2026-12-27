@@ -102,3 +102,16 @@ Smaller faults seen on the way:
 - Age is not the main problem: the share near the true place is 21% for photos up to 2007 and 25% for 2012 to 2014.
 
 **What a version 2 would change.** Ask about each name: is it the name of a place that stands here, or a product, poster, vehicle or clothing? Look up only the first kind, and repair the first two faults. It would be judged on *new* practice photos (about 11,000 in `val` are unused), with the same marks, because these 2,000 have now been looked at. A better filter also leaves fewer photos with a name, perhaps 3 to 5%, so step D stays hard to reach. Whether to do it is Alex's call.
+
+# Version 2: fixed on 2026-12-27, before any new photo was read
+
+Alex said yes on 2026-12-27. Everything below was chosen on the 2,000 photos of version 1.
+
+1. **Sort.** For each name that both readings found, the model is asked what it is written on, with eight choices. Kept: a shop's or building's own sign, a sign naming the place, or a direction sign, if these together get at least half the probability. Against the eye check of version 1 (56 clear cases) this keeps 17 of the 19 real place names and drops 32 of the 37 others.
+2. **Not too common.** Single everyday words ("Pizzas") and names found at more than 300 places are left out. That also leaves out big chains, which could still say something about the country.
+3. **Match.** Single words need a full match; longer names, and Chinese, Japanese, Korean and Thai ones, may be the beginning of a listed name. A long name without a match is tried without its last words.
+4. **States and countries** can count as their whole area in the map (a setting of step C). In step B they stay one point, so its marks mean the same as before.
+
+On the old photos this gives 33% near the true place and 3.6 times the comparison rate, with wide ranges (23 to 42%, 2.4 to 5.8 times). About 40 versions of the matching rule were compared there, so these numbers flatter it.
+
+**New photos:** 2,000 others from `val` (`names2`), none within 1 km of an old photo by the same photographer. 790 of their 1,255 photographers also have photos among the old ones, so the photos are new but the people mostly aren't. Same marks: 90%, 30%, 3 times. The comparison now uses 20 other photos instead of 10, to make it steadier.
