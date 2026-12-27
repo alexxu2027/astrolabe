@@ -2,7 +2,7 @@
 
 Alex's idea of 2026-12-25: read the shop names and signs in a photo, find where they stand together on a map such as OpenStreetMap, then narrow it down with the road layout. On this PC the answer may be as precise as the evidence allows; what a public demo may show is a separate decision, not made yet.
 
-**Status 2026-12-26: step 1 is built, and version 1 stopped at step B (results at the end).** No tune or test photo was used for it.
+**Status 2026-12-27: not in the map.** Version 1 stopped at step B. Version 2 passed A to C on new practice photos and missed step D, its one try on the tune photos (results at the end). No test half was used.
 
 ## Where today's map goes wrong (`scripts/where_wrong.py`)
 
@@ -134,3 +134,22 @@ Settings for step D, in `results/names_settings.json`: 100 places added to every
 Step C measures against our own everyday model alone, which knows less than today's full map. So step D can come out lower.
 
 **Step D** (`scripts/worth_names.py`) was written before any score on the tune photos existed. The "first spot" is the listed one whose hexagon today's map and the names together like best.
+
+## Step D (2026-12-27): misses the bar, so names stay out of the map
+
+Scored once, with the settings above (`results/names_worth.json`).
+
+| | Everyday (1,499) | Road (1,000) |
+|---|---|---|
+| Gain | **+0.010** (range -0.004 to +0.030); the bar is +0.04 with the range above zero | +0.006 (range -0.005 to +0.021); the low end is within the -0.01 allowed |
+| Photos with a name that is in the list | 86, by 38 photographers | 14 |
+| Gain on those photos | +0.17; 47 of 86 gained | +0.43; 7 of 14 gained |
+| A listed spot within 25 km | 46 of 86 | 6 of 14 |
+| Right spot listed (within 1 km) | 24 of 86 | 4 of 14 |
+| First spot within 1 km | 12 of 86 | 3 of 14 |
+
+**What it means.** Names are as common here as on the practice photos (6% of the everyday photos), and match near the true place about as often. But each one adds far less: +0.17 instead of the 0.7 that the bar needs. The likely reason, not tested, is that today's full map knows more than the everyday model used in step C, and already has many of these places right. It gives the names a lower weight too (0.31 to 0.46, against 0.64 to 0.73).
+
+**What the score can't show.** The map's hexagons are tens of kilometres wide, so finding the exact spot inside the right hexagon earns nothing. As a list of exact spots, though, the first one is right for only 12 of 86 photos, too few to show as an answer without a further check.
+
+Step E isn't run. The tune photos have now been used for this idea, so a changed version would need a new rule fixed on practice photos, and Alex's word for a second try.
