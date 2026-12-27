@@ -182,7 +182,7 @@ class Witness:
                     break
                 out.append(t)
                 if "\n" in self.tok.decode([t]):
-                    last = [x.partition(":")[2].strip() for x in self.tok.decode(out).rstrip().split("\n")[-2:]]
+                    last = [(x.partition(":")[2] if ":" in x else x).strip() for x in self.tok.decode(out).rstrip().split("\n")[-2:]]
                     if len(last) == 2 and last[0] == last[1]:
                         break
                 r = self.model(input_ids=torch.tensor([[t]], device="cuda"), cache=cache, use_cache=True)

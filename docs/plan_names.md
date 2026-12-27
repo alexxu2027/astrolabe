@@ -2,7 +2,7 @@
 
 Alex's idea of 2026-12-25: read the shop names and signs in a photo, find where they stand together on a map such as OpenStreetMap, then narrow it down with the road layout. On this PC the answer may be as precise as the evidence allows; what a public demo may show is a separate decision, not made yet.
 
-**Status: only counted, nothing built.** Tune photos only.
+**Status 2026-12-26: step 1 is built, and version 1 stopped at step B (results at the end).** No tune or test photo was used for it.
 
 ## Where today's map goes wrong (`scripts/where_wrong.py`)
 
@@ -36,7 +36,7 @@ The model also breaks the rule not to guess: it listed at least one city that is
 
 # Plan, step 1: look up single names
 
-Written 2026-12-25, before any map data was downloaded or any name looked up. Waiting for Alex's go.
+Written 2026-12-25, before any map data was downloaded or any name looked up. Alex said go on 2026-12-26.
 
 ## Map data
 
@@ -79,3 +79,26 @@ The bar in D stays as it is, although only about 6% of the photos can gain. So a
 ## Privacy
 
 On this PC the list may show exact spots. A public demo keeps to areas unless Alex decides otherwise. Faces are blurred before anything is read, as always.
+
+# Results of version 1 (2026-12-26): stopped at step B
+
+Scripts: `fetch_names.py`, `build_names.py` (about 120 million names and places), `read_twice.py`, `judge_names.py`; code in `src/astrolabe/names.py`. The 2,000 practice photos gave 489 kept names on 230 photos.
+
+| Step | Mark | Result | |
+|---|---|---|---|
+| A. Names really in the photo (60, by eye, by Claude) | at least 90% | None looked invented. One had its words in the wrong order; a few were too small on the shrunken copies to be sure of every letter | passes |
+| B. Match within 25 km of the true place | at least 30% | **24%** (18% if only the full name counts) | **misses** |
+| B. Against another photo's place in the same country | at least 3 times | **2.1 times** (2.6 times) | **misses** |
+
+Steps C and D were not run, so the one try on the tune photos is still unused.
+
+**Why it missed.** The second reading does its job, but the first one doesn't tell a shop's own sign from any other writing. Among the 60 are beer and cola brands, a shirt sponsor, slides from talks, a phone number and the slogans on a poster. By eye, only about a quarter to a third name something that stands there. Those often match to within a few hundred metres, among them hotels, a flower market and a research institute. 31% of all kept names are not in the list at all.
+
+Smaller faults seen on the way:
+
+- Names in Chinese and Japanese only match in full, because the rule for longer names needs a space. A station sign without the word for "station" is missed.
+- A state or a country is one point in the list, so its name on a sign counts as far away.
+- About four of the 60 photos look wrongly placed by their photographer, for example a parking meter marked Iowa City with a position in Spain. No clue can get those right.
+- Age is not the main problem: the share near the true place is 21% for photos up to 2007 and 25% for 2012 to 2014.
+
+**What a version 2 would change.** Ask about each name: is it the name of a place that stands here, or a product, poster, vehicle or clothing? Look up only the first kind, and repair the first two faults. It would be judged on *new* practice photos (about 11,000 in `val` are unused), with the same marks, because these 2,000 have now been looked at. A better filter also leaves fewer photos with a name, perhaps 3 to 5%, so step D stays hard to reach. Whether to do it is Alex's call.
