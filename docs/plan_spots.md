@@ -1,6 +1,6 @@
 # Plan, step 2: from the right area to the exact spot
 
-Written 2026-12-28. **A plan only: nothing is built or downloaded yet, and it waits for Alex's go.** It follows `docs/plan_names.md`, where names on their own didn't improve the map.
+Written 2026-12-28; Alex said go the same day. What was done is at the end. It follows `docs/plan_names.md`, where names on their own didn't improve the map.
 
 ## The idea
 
@@ -82,3 +82,18 @@ This step names exact places, so it matters more here than anywhere else in the 
 - 300 m is close enough to count as the exact spot.
 - Being right 80% of the time is the least at which a spot should be shown. A higher mark would show fewer spots.
 - US first is fine, as the photos lean that way.
+
+# What was done
+
+**Photos (2026-12-28, `scripts/fetch_spots.py`).** Choosing gave 4,670 practice photos by 3,399 people and 4,887 test photos by 3,565 others, 76% of them from the US. 4,632 practice photos were left after dropping broken and tiny ones.
+
+**A misses (`scripts/find_text.py`).** The text finder kept 142 of the 157 old practice photos with a listed name: 90%, and the mark is 95%. So every photo is read.
+
+**The rule, fixed before any new photo's result was seen** (`src/astrolabe/spots.py`, `scripts/judge_spots.py`):
+
+1. Every listed place or sight with one of the names is a possible spot. Towns aren't. Names at up to 100,000 places take part, so a big chain can help when another name agrees. Single everyday words stay out.
+2. A spot's score is the map's share for its hexagon divided by the places listed there, times how rare the name is. Every *different* name within 300 m multiplies it. A name inside a longer one, or two names on the same listed place, count once.
+3. The score becomes a share among all spots and "none of them". Three numbers go into it (how often a read name is listed nearby 0.4, places on a shop street 30, one place added to each count). They were set by reasoning; five other combinations on the old photos gave nearly the same order.
+4. A curve with two numbers turns the share into a chance of being right. It is fitted on the old practice photos and the new photos of half the practice people, and confirmed on the other half. A spot is shown from a chance of 80%.
+
+On the old photos, 13 of the 20 highest shares are right. These photos were looked at while the rule was written.

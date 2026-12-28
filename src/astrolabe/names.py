@@ -152,7 +152,7 @@ def shorter(name: str) -> list[str]:
     return [" ".join(w[:k]) for k in range(len(w) - 1, 1, -1)]
 
 
-def places_of(name: str, found: dict[str, pd.DataFrame]) -> pd.DataFrame | None:
+def places_of(name: str, found: dict[str, pd.DataFrame], many: int = MANY) -> pd.DataFrame | None:
     """The places a name may stand for, or None if it is too common to be used at all. `found`: from `look_up_all`.
 
     A single word needs a full match. Longer names, and names written without spaces, may also be the beginning of a
@@ -165,7 +165,7 @@ def places_of(name: str, found: dict[str, pd.DataFrame]) -> pd.DataFrame | None:
         m = m if len(words(name)) > 1 or unspaced(name) else m[m["how"] == "exact"]
     else:
         m = next((found[x] for x in shorter(name) if x in found), NOTHING)
-    return None if len(m) > MANY else m
+    return None if len(m) > many else m
 
 
 def look_up_all(names: list[str], con=None) -> dict[str, pd.DataFrame]:

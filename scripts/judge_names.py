@@ -113,7 +113,7 @@ def maps_now(ids: list[str]):
     check = checked()
     m, s = Maps.load(RUNS / check["version"] / "model.pt")
     x, want = {}, set(ids)
-    for f in sorted((FEATURES / m.cfg.encoders[0] / "everyday").glob("*.npz")):
+    for f in sorted(f for d in ("everyday", "spots") for f in (FEATURES / m.cfg.encoders[0] / d).glob("*.npz")):
         with np.load(f) as z:
             hit = [k for k, i in enumerate(z["ids"].tolist()) if i in want]
             if hit:

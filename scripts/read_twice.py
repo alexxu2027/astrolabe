@@ -26,7 +26,8 @@ from astrolabe.everyday import open_photo
 from astrolabe.trainset import BIG
 
 MODEL, SIDE = "Qwen/Qwen3.5-9B", 1024
-SETS = ("names", "names2")
+SETS = ("names", "names2", "spots", "spots_test")
+HALF = {"spots": "practice", "spots_test": "test"}  # docs/plan_spots.md; spots_test is read once, at the end
 PIECE = """Copy out the writing you can clearly read in this picture, one item per line, letter by letter as it is written. \
 Do not guess, and do not add anything that is not written there. If nothing can be read, answer only: none"""
 
@@ -34,6 +35,9 @@ Do not guess, and do not add anything that is not written there. If nothing can 
 def practice(name: str = "names") -> pd.DataFrame:
     """`names`: the photos of version 1. `names2`: new ones for version 2, none within 1 km of a version 1 photo by the
     same photographer. The photographers themselves are mostly the same, as `val` has only 1,909."""
+    if name in HALF:
+        from astrolabe.yfcc import Shards
+        return Shards(HALF[name], home=BIG / "spots").rows.assign(id=lambda d: d["id"].astype(str))
     f = RUNS / f"practice_{name}.parquet"
     if not f.exists():
         from astrolabe.geo import haversine_km
@@ -54,7 +58,8 @@ def photos(name: str):
     if name not in SETS:
         return other_photos(name)
     d = practice(name)
-    at = {i: f"yfcc/shards/{s:03d}.tar:{o}:{n}" for i, s, o, n in zip(d["id"], d["shard"], d["offset"], d["size"])}
+    home = "spots" if name in HALF else "yfcc"
+    at = {i: f"{home}/shards/{s:03d}.tar:{o}:{n}" for i, s, o, n in zip(d["id"], d["shard"], d["offset"], d["size"])}
     return d["id"].tolist(), lambda i: open_photo(at[i]).convert("RGB")
 
 
