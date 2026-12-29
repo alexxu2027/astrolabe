@@ -1,0 +1,39 @@
+{
+  "rule": [
+    -1.5799167958931248,
+    0.44898315062249766
+  ],
+  "set on": {
+    "photos": 6290,
+    "with a listed name": 408,
+    "shown": 8,
+    "right": 7,
+    "share right": 0.875,
+    "low": 0.47349032912479344,
+    "high": 1.0,
+    "right within 1 km": 7,
+    "right within 25 km": 7,
+    "two or more names agree": 8,
+    "of these, right": 7,
+    "right spot listed": 153,
+    "best spot right, shown or not": 64,
+    "several spots left": 297
+  },
+  "confirmed on": {
+    "photos": 2342,
+    "with a listed name": 224,
+    "shown": 8,
+    "right": 4,
+    "share right": 0.5,
+    "low": 0.125,
+    "high": 0.875,
+    "right within 1 km": 5,
+    "right within 25 km": 7,
+    "two or more names agree": 8,
+    "of these, right": 4,
+    "right spot listed": 94,
+    "best spot right, shown or not": 39,
+    "several spots left": 160
+  },
+  "passes": false
+}

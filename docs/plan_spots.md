@@ -97,3 +97,26 @@ This step names exact places, so it matters more here than anywhere else in the 
 4. A curve with two numbers turns the share into a chance of being right. It is fitted on the old practice photos and the new photos of half the practice people, and confirmed on the other half. A spot is shown from a chance of 80%.
 
 On the old photos, 13 of the 20 highest shares are right. These photos were looked at while the rule was written.
+
+**B misses (2026-12-29, `results/spots_rule.json`), so the work stops here.** In the confirming half of the people, 8 of 2,342 photos got a spot and 4 of the 8 were right within 300 m. The mark is 80%. With so few, the true share could be anywhere from about 13% to 88%.
+
+| | Old photos and first half (rule set here) | Second half (confirms) |
+|---|---|---|
+| Photos | 6,290 | 2,342 |
+| With a listed name | 408 | 224 |
+| Right spot somewhere in the list | 153 | 94 |
+| Best spot right, shown or not | 64 | 39 |
+| Shown | 8 | 8 |
+| Of these, right | 7 | 4 |
+
+The four wrong ones:
+
+- **One near miss:** 307 m off, just over the line.
+- **One big place:** two names that agree, in the right part of the city, but 1.4 km off.
+- **A kind of business read as a name**, twice ("wine tasting", "urgent care"): the spot was 90 km and 2.8 km off. Such words stand beside many shops, so they agree by chance.
+
+Counting the near miss as right would give 5 of 8, which still misses.
+
+**Too few either way.** At this rate the test half would show about 17 spots, and step D needs 30. So a better rule alone wouldn't be enough; more photos would need a readable, listed name.
+
+Not done: C (road layout), D and E. No road data was downloaded. The test photos (`spots_test`) are unread and can still be used once. The practice results have now been seen, so a second version would need new practice people to confirm it.
