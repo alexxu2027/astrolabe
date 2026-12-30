@@ -61,3 +61,14 @@ It can run overnight, and can be stopped and resumed.
 ## If it stops early
 
 The result still says something useful: that the frozen encoder has nothing to add on roads. What would be left is training the encoder itself. That is far slower on this card (about 10 photos a second in a trial, for each pass), and needs its own plan.
+
+# What was done
+
+**Alex said go on 2026-12-29**, up to and including step C. Step D needs another go, for the download.
+
+**Fixed before any result** (`src/astrolabe/road.py`, `scripts/train_road.py`, `conf/road.yaml`):
+
+- **Photos near a held-out photo are left out.** With so many more training photos, some would be within 1 km of a `val` photo, and `val` would look better for that reason alone. 564,564 training photos by 10,790 people are left; `val` and `dev` are the same photos as before.
+- **A1 is read two ways.** Training photos are small, but a user's photo and our test photos are larger. So the model taught with small photos is scored on `val` photos read from their large copies and from their small ones. The better of the two counts, because a new photo can be shrunk first.
+- **A1 and A2 use one setting:** the everyday model's, with half of each batch road photos instead of a tenth. Both models in a comparison are trained afresh on the same everyday photos.
+- **A2 has to beat both** the model with only the 40,388 road photos and the everyday model (-3.375) by 0.10.

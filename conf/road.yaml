@@ -1,0 +1,32 @@
+# Settings for scripts/train_road.py: the same small trained part as the everyday model, taught mainly with road photos.
+# Every value is chosen on road val (docs/plan_road.md); it starts from the everyday model's settings.
+name: r1
+target: road
+encoders: [pe]
+layers: [0, 1]            # 0 summary vector, 1 mean patch, 2 mean patch three quarters of the way up
+road_share: 0.5           # share of each batch that is road photos
+
+# map cells
+most: 50                  # a cell with more training photos than this is divided
+least: 5                  # smaller pieces are joined with their neighbours
+smooth: 1.0               # photos' worth of even spread inside a cell
+soft_km: 25               # a photo also counts a little for cells this far away; 0: not at all
+
+# head
+hidden: 1024              # 0: a plain linear layer
+drop: 0.4
+country_weight: 0.3
+mixup: 0.3                # above 0: blend pairs of photos (0.2 is mild, 1 is strong)
+epochs: 12
+batch: 1024
+lr: 3.0e-4
+weight_decay: 0.05
+warmup: 0.05
+ema: 0.999
+seed: 0
+
+# nearest neighbours
+k: 200
+whiten: 256               # dimensions kept after evening them out; 0: the features as they are
+kernel_km: 60
+

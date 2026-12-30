@@ -5,6 +5,7 @@ see everyday.Encoder for the three. Finished parts are skipped, so it can be sto
 It ends by itself after --minutes, to give the card to others, with exit code 3 if photos are left.
 
 Usage: python scripts/gpu.py -- python scripts/embed_photos.py --encoder siglip2 --set road
+       --set road320  the 320 px road photos (docs/plan_road.md)
        --set tune   the tune halves of the two test sets (astrolabe.worth), faces blurred, no other test photo
 """
 
@@ -19,6 +20,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 
 from astrolabe.everyday import FEATURES, Encoder, load_everyday, load_road, open_photo, squash
+from astrolabe.road import load_small
 
 PART = 4096
 
@@ -70,7 +72,8 @@ def write(enc: Encoder, data: Dataset, ids: list[str], file, args) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--encoder", required=True)
-    ap.add_argument("--set", required=True, choices=["road", "everyday", "tune"])
+    ap.add_argument("--set", required=True, choices=["road", "road320", "everyday", "tune"])
+    ap.add_argument("--shards", type=int, help="road320: only the first so many shards")
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=35)
@@ -85,7 +88,9 @@ def main() -> int:
                 d = TunePhotos(name, enc.size)
                 write(enc, d, d.ids, out / f"{name}.npz", args)
         return 0
-    df: pd.DataFrame = load_road() if args.set == "road" else load_everyday()
+    df: pd.DataFrame = {"road": load_road, "road320": load_small, "everyday": load_everyday}[args.set]()
+    if args.shards:
+        df = df[df["shard"].astype(int) < args.shards]
     if args.limit:
         d = Files(df["file"].tolist()[:args.limit], enc.size)
         n = 0
