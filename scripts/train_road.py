@@ -71,6 +71,8 @@ class RoadBank(Bank):
                                  (held, READ["large"], "large"), (held, READ["small"], "small")):
             x, have = features_of(folder, df["id"], layers)
             self.missing += int((~have).sum())
+            if kind in ("large", "small") and not have.all():
+                raise SystemExit(f"{(~have).sum()} held-out photos have no features ({kind})")
             keep = np.ones(len(x), bool)
             df = df[have].assign(kind=kind)
             if fold is not None and kind in ("everyday", "road"):
@@ -128,7 +130,7 @@ def main() -> None:
     t = time.time()
     bank = RoadBank(args.train, sorted({k for c in cfgs for k in c.layers}), args.shards, args.fold)
     print(bank.df.groupby(["kind", "split"]).size().to_dict(), f"{bank.missing:,} without features, {time.time() - t:.0f} s", flush=True)
-    if bank.missing:
+    if bank.missing > 0.001 * bank.found:  # the same limit as train_everyday.py
         raise SystemExit("finish embed_photos.py --set road320 first")
     km = None
     for change, cfg in zip(args.changes, cfgs):

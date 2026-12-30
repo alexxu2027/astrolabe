@@ -72,3 +72,18 @@ The result still says something useful: that the frozen encoder has nothing to a
 - **A1 is read two ways.** Training photos are small, but a user's photo and our test photos are larger. So the model taught with small photos is scored on `val` photos read from their large copies and from their small ones. The better of the two counts, because a new photo can be shrunk first.
 - **A1 and A2 use one setting:** the everyday model's, with half of each batch road photos instead of a tenth. Both models in a comparison are trained afresh on the same everyday photos.
 - **A2 has to beat both** the model with only the 40,388 road photos and the everyday model (-3.375) by 0.10.
+
+**A1 passes, A2 misses (2026-12-30), so the work stops here until Alex decides.** Scores on the same 1,406 road `val` photos, by people no model here trained on. Higher (closer to zero) is better.
+
+| Trained with | Road photos | Log score, large / small copy | Right country | Typical miss | Better on training photos by |
+|---|---|---|---|---|---|
+| Everyday model, in use today | 35,580 | -3.375 / not scored | 57% | 195 km | 9 points |
+| Large copies | 35,157 | -3.445 / -3.382 | 59% / 58% | 176 / 171 km | 17 / 19 points |
+| Small copies of the same photos | 35,157 | -3.449 / -3.430 | 57% / 58% | 184 / 195 km | 19 / 18 points |
+| Small copies, 16 of 60 parts | 150,616 | **-3.321 / -3.323** | 60% / 60% | 144 / 157 km | 15 / 14 points |
+
+- **A1, small copies: fine.** Read from large copies they cost 0.005 (range from 0.064 worse to 0.060 better); the mark allows 0.05.
+- **A2, more photos: they help, but not by enough.** Against the same training with a quarter of the photos the gain is 0.129 (0.050 to 0.212) on large copies and 0.107 (0.033 to 0.184) on small ones. Against the everyday model it is only 0.054 (-0.029 to +0.138), and the mark is 0.10 against both.
+- **Why both can be true:** with half of each batch road photos, the model learns its road photos by heart more than the everyday model does, where they were a tenth. So the setting fixed beforehand was probably not a good one. That was seen afterwards and hasn't been tested.
+
+Two everyday training photos have no features; the everyday model was trained without them too. No tune, test or sealed photo was scored. The other 44 parts haven't been read.
