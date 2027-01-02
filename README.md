@@ -49,7 +49,7 @@ A full run takes minutes per model on an RTX 3050 and about an hour or more per 
 
 ## Privacy
 
-Astrolabe is for places, not for finding people. Faces are blurred before any model sees a photo, the public demo will show only coarse (city-level) answers for uploads, and nothing uploaded is kept.
+Astrolabe is for places, not for finding people. The upload demo is not built yet. When it is, faces will be blurred before any model sees a photo, answers for uploads will be coarse (city-level) only, and nothing uploaded will be kept.
 
 ## Data and credits
 
