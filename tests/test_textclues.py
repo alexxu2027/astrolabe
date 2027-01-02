@@ -54,7 +54,8 @@ def test_web_endings_and_phones():
     assert tc.web_phone_countries(["+1 212 555"]) == ["US"]  # +1 spans many countries: main one kept
 
 
-def test_capture_watermarks_are_dropped():
+def test_capture_watermarks_are_dropped(monkeypatch):
+    monkeypatch.setattr(tc, "_places", dict)  # the GeoNames file is not in the repo
     boxes = [{"text": "Fotot är insamlat av Motormännen (www.motormannen.se)", "conf": 0.9}]
     assert tc.clues_for_photo(boxes)["web_phone"] is None
     assert tc.clues_for_photo([{"text": "www.bageri.se", "conf": 0.9}])["web_phone"]["codes"] == ["SE"]
