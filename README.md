@@ -54,4 +54,7 @@ Astrolabe is for places, not for finding people. The upload demo is not built ye
 ## Data and credits
 
 - Evaluation images come from [OSV-5M](https://huggingface.co/datasets/osv5m/osv5m) (Astruc et al., CVPR 2024), licensed CC-BY-SA 4.0. The sample ID list in `eval/` and the 24 photo thumbnails in `site/img/` are derived from it and share that license; each photo's Mapillary contributor is credited on the page.
-- The baseline model is [GeoCLIP](https://github.com/VicenteVivan/geo-clip) (Vivanco et al., NeurIPS 2023), MIT license.
+- The Phase 0 baseline model is [GeoCLIP](https://github.com/VicenteVivan/geo-clip) (Vivanco et al., NeurIPS 2023), MIT license.
+- The other image models are PLONK (MIT), the OSV-5M baseline (MIT) and StreetCLIP (Haas et al., 2023). **StreetCLIP's weights are CC BY-NC 4.0: non-commercial use only.**
+- Everyday test photos come from Im2GPS3k (Vo, Jacobs and Hays, ICCV 2017). They keep their Flickr owners' licenses and are not in this repo.
+- Country borders are from [Natural Earth](https://www.naturalearthdata.com/) (public domain). Town names are from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
