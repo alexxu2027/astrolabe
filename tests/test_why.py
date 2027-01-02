@@ -3,7 +3,7 @@ import numpy as np
 
 from astrolabe.fusion import CountryTable, stack
 from astrolabe.hexmap import Base, from_points
-from astrolabe.why import confidence_word, explain_photo
+from astrolabe.why import confidence_word, explain_photo, language_name
 
 RES = 3
 
@@ -56,3 +56,13 @@ def test_text_is_described():
     text = {"script": {"code": "Thai"}, "place": {"names": ["Bangkok"]}}
     out = explain_photo(st, [1.0], table, g=0.9, sources=["plonk"], text=text)
     assert 'Text in the photo: Thai writing and the name "Bangkok".' in out["line"]
+
+
+def test_languages_and_scripts_are_named():
+    _, table, a, _ = setup()
+    text = {"script": {"code": "Thaa"}, "language": {"code": "de"}}
+    out = explain_photo(stack([a]), [1.0], table, g=0.9, sources=["plonk"], text=text)
+    assert "Text in the photo: Thaana writing and text in German." in out["line"]
+    assert language_name("el") == "Greek"
+    assert language_name("sw") == "Swahili"
+    assert language_name("zz") == "zz"

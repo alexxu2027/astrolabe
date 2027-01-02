@@ -23,7 +23,8 @@ SCRIPT_NAMES = {"Cyrl": "Cyrillic", "Arab": "Arabic", "Hebr": "Hebrew", "Grek": 
                 "Beng": "Bengali", "Thai": "Thai", "Hani": "Chinese characters", "Kana": "Japanese",
                 "Hang": "Korean", "Telu": "Telugu", "Knda": "Kannada", "Taml": "Tamil", "Geor": "Georgian",
                 "Armn": "Armenian", "Ethi": "Ethiopic", "Khmr": "Khmer", "Laoo": "Lao", "Mymr": "Burmese",
-                "Sinh": "Sinhala", "Guru": "Gurmukhi", "Gujr": "Gujarati", "Mlym": "Malayalam"}
+                "Sinh": "Sinhala", "Guru": "Gurmukhi", "Gujr": "Gujarati", "Mlym": "Malayalam",
+                "Orya": "Odia", "Tibt": "Tibetan", "Mong": "Mongolian", "Thaa": "Thaana", "Tfng": "Tifinagh"}
 
 CONFIDENT, FAIRLY_SURE = 0.8, 0.5
 PUSH_FOR, PUSH_AGAINST = 0.5, -0.3  # pushes are in natural-log units: 0.5 is ~1.6x, -0.3 is ~0.74x
@@ -31,6 +32,16 @@ PUSH_FOR, PUSH_AGAINST = 0.5, -0.3  # pushes are in natural-log units: 0.5 is ~1
 
 def confidence_word(p: float) -> str:
     return "confident" if p >= CONFIDENT else "fairly sure" if p >= FAIRLY_SURE else "unsure"
+
+
+def language_name(iso639_1: str) -> str:
+    """Plain name of a language code: "de" -> "German". Unknown codes come back unchanged."""
+    import pycountry
+
+    if iso639_1 == "el":
+        return "Greek"  # pycountry says "Modern Greek (1453-)"
+    lang = pycountry.languages.get(alpha_2=iso639_1)
+    return lang.name.split(" (")[0] if lang else iso639_1  # drops "(macrolanguage)"
 
 
 def _join(items: list[str]) -> str:
@@ -79,7 +90,7 @@ def explain_photo(st: Stack, weights, table: CountryTable, g: float, sources: li
         if text.get("script"):
             bits.append(SCRIPT_NAMES.get(text["script"]["code"], text["script"]["code"]) + " writing")
         if text.get("language"):
-            bits.append(f"text in {text['language']['code']}")
+            bits.append(f"text in {language_name(text['language']['code'])}")
         if text.get("place"):
             bits.append("the name " + _join([f'"{n}"' for n in text["place"]["names"][:2]]))
         if text.get("web_phone"):
