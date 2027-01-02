@@ -11,13 +11,13 @@ labels that our ground truth uses:
   majority OSV-5M label of the test images inside it, but only when that
   label is a code Natural Earth lacks, so those territories get their own
   codes without a hand-made list.
+- A few features have no ISO code (Somaliland, Northern Cyprus, ...). They
+  get the majority OSV-5M label inside them, or else their sovereign's code.
 
 OSV-5M's own labels follow the nearest named place, so near borders they can
 disagree with the real line (a "Yemen" photo at 53.1 E is in Oman). For that
 reason OSV-5M scoring keeps its own labelling rule; these borders label the
 Im2GPS3k photos and drive the cell tables.
-- A few features have no ISO code (Somaliland, Northern Cyprus, ...). They
-  get the majority OSV-5M label inside them, or else their sovereign's code.
 
 The result is saved as data/natural_earth/countries.geojson, one feature per
 land piece with a "code" property, and read by Borders.
